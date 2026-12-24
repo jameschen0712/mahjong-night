@@ -15,7 +15,7 @@ export function mount(root) {
   root.innerHTML = `${header('自由桌', `<button class="btn small ghost press" data-rand>${icon('replay')}隨機湊桌</button>`)}
   <div class="page">
     <section class="fr-table"></section>
-    <section class="fr-cast">${CHARS.map(c => `<button class="fr-char press" data-c="${c.id}" aria-label="${c.name}，${LV[c.level][0]}">${avatar(c.id, 62)}<b>${c.name}</b><i class="lv ${c.level}">${LV[c.level][0]}</i></button>`).join('')}</section>
+    <section class="fr-cast">${CHARS.map(c => `<button class="fr-char press" data-c="${c.id}" aria-label="${c.name}，${LV[c.level][0]}">${avatar(c.id, 62)}<b>${c.name}</b><i class="lv lv-${c.level}">${LV[c.level][0]}</i></button>`).join('')}</section>
     <section class="stack"><h2 class="sub">打多久</h2><div class="seg" data-len>${LEN.map(([k, t]) => `<button data-l="${k}">${t}</button>`).join('')}</div></section>
     <section class="stack"><h2 class="sub">在哪打</h2><div class="fr-venues">${VENUES.map(v => `<button class="press" data-v="${v.id}" aria-label="${v.name}">${thumbOf(v.id)}<b>${v.name.replace('收市後的', '').replace('榕樹下', '')}</b></button>`).join('')}</div></section>
     <section class="stack"><h2 class="sub">底和台</h2><div class="seg" data-stake>${STAKES.map(([b, u]) => `<button data-b="${b}" data-u="${u}">${b} / ${u}</button>`).join('')}</div>
@@ -24,7 +24,7 @@ export function mount(root) {
   const $ = s => root.querySelector(s), box = $('.fr-table');
   const paint = () => {
     const c = CHAR_BY_ID[seats[at]];
-    box.innerHTML = `<div class="fr-seats">${[2, 1, 0].map(i => `<button class="fr-seat s${i} press ${i === at ? 'on' : ''}" data-s="${i}" aria-pressed="${i === at}">${avatar(seats[i], 74)}<span><small>${POS[i]}</small><b>${charName(seats[i])}</b></span></button>`).join('')}</div>
+    box.innerHTML = `<div class="fr-seats">${[2, 1, 0].map(i => `<button class="fr-seat fp${i} press ${i === at ? 'on' : ''}" data-s="${i}" aria-pressed="${i === at}">${avatar(seats[i], 74)}<span><small>${POS[i]}</small><b>${charName(seats[i])}</b></span></button>`).join('')}</div>
       <p class="fr-tell"><b>${c.name}</b><span class="chip ${LV[c.level][1]}">${LV[c.level][0]}</span>${esc(c.tell)}</p>`;
     root.querySelectorAll('[data-c]').forEach(b => { const i = seats.indexOf(b.dataset.c); b.classList.toggle('in', i >= 0); b.classList.toggle('on', i === at); });
     root.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === f.len));

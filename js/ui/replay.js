@@ -5,9 +5,7 @@ import { kindOf, nameOf, WINDS } from '../tiles.js';
 import { newHand, start, act } from '../engine.js';
 import { onReview, avgOf } from '../progress.js';
 import { VENUE_BY_ID } from '../content.js';
-import { icon, on, avatar, charName, tiles, meldsHtml, gradeChip, pts, tileFace, celebrate, startTable, esc } from './pagekit.js';
-import { tileBack } from '../art/tiles-art.js';
-import { data } from '../store.js';
+import { icon, on, avatar, charName, tiles, meldsHtml, gradeChip, pts, tileFace, celebrate, startTable, esc, handFit } from './pagekit.js';
 import { isMiss, outcome } from './log.js';
 import * as audio from '../audio.js';
 
@@ -45,8 +43,8 @@ export function mount(root, { handId, step } = {}) {
   }
   function seatRow(s, seat) {
     const end = s.phase === 'end', show = open || end, wind = WINDS[(seat - s.dealer + 4) % 4], w = s.result?.winners.find(x => x.seat === seat), fl = s.flowers[seat];
-    const hand = show ? tiles(w && !w.flowerWin ? w.hand : s.hands[seat], { w: 19, wrap: 'tight', cls: id => w && id === w.winId ? 'hit' : '' }) : `<div class="tiles tight" style="--tw:13px">${tileBack(data().settings.back).repeat(s.hands[seat].length)}</div>`;
-    return `<section class="rp-seat ${frames[at].seat === seat ? 'on' : ''}"><div class="rp-who">${avatar(rec.seats?.[seat - 1], 42)}<small><b class="rp-w ${wind === '東' ? 'east' : ''}">${wind}</b>${name(seat)}</small></div><div class="rp-main"><div class="rp-hand">${hand}${s.melds[seat].length ? `<span class="rp-melds">${s.melds[seat].map(m => tiles(m.tiles, { w: 19, wrap: 'tight' })).join('')}</span>` : ''}${fl.length ? `<span class="rp-fl">${tiles(fl, { w: 15, wrap: 'tight' })}</span>` : ''}</div>${river(s, seat)}</div></section>`;
+    const hand = show ? tiles(w && !w.flowerWin ? w.hand : s.hands[seat], { w: 'var(--rps)', wrap: 'tight', cls: id => w && id === w.winId ? 'hit' : '' }) : `<small class="rp-cnt">手牌 ${s.hands[seat].length} 張</small>`;
+    return `<section class="rp-seat ${frames[at].seat === seat ? 'on' : ''}"><div class="rp-who">${avatar(rec.seats?.[seat - 1], 36)}<small><b class="rp-w ${wind === '東' ? 'east' : ''}">${wind}</b>${name(seat)}</small></div><div class="rp-main"><div class="rp-hand">${hand}${s.melds[seat].length ? `<span class="rp-melds">${s.melds[seat].map(m => tiles(m.tiles, { w: 19, wrap: 'tight' })).join('')}</span>` : ''}${fl.length ? `<span class="rp-fl">${tiles(fl, { w: 15, wrap: 'tight' })}</span>` : ''}</div>${river(s, seat)}</div></section>`;
   }
   function panel(s, f) {
     if (f.end) {
@@ -69,9 +67,9 @@ export function mount(root, { handId, step } = {}) {
     body.innerHTML = `<div class="rp-info"><span>${WINDS[s.round]}風圈${s.streak ? `・連 ${s.streak}` : ''}</span><span>${VENUE_BY_ID[rec.venue]?.name || ''}</span><span>剩 <b class="num">${s.left}</b> 張</span></div>
       ${[3, 2, 1].map(x => seatRow(s, x)).join('')}
       <section class="rp-me ${f.seat === 0 ? 'on' : ''}"><div class="line rp-mine"><b class="rp-w ${s.dealer === 0 ? 'east' : ''}">${WINDS[(4 - s.dealer) % 4]}</b><small>${name(0)}</small>${s.melds[0].length ? `<span class="rp-melds">${s.melds[0].map(m => tiles(m.tiles, { w: 22, wrap: 'tight' })).join('')}</span>` : ''}${s.flowers[0].length ? `<span class="rp-fl">${tiles(s.flowers[0], { w: 17, wrap: 'tight' })}</span>` : ''}</div>
-        ${river(s, 0)}${tiles(hand, { w: 'var(--rpw)', wrap: 'rp-big', cls: id => `${id === cut ? 'cut' : ''} ${id === tip ? 'tip' : ''} ${w && id === w.winId ? 'hit' : ''} ${s.drawn === id && s.turn === 0 && !w ? 'drawn' : ''}` })}</section>
+        ${river(s, 0)}${tiles(hand, { ...handFit(hand.length, 62, 46), wrap: 'hand-fit rp-big', cls: id => `${id === cut ? 'cut' : ''} ${id === tip ? 'tip' : ''} ${w && id === w.winId ? 'hit' : ''} ${s.drawn === id && s.turn === 0 && !w ? 'drawn' : ''}` })}</section>
       ${panel(s, f)}`;
-    root.scrollTop = scroll;
+    root.scrollTop = f.seat === 0 || f.end ? 1e5 : scroll;   // 小螢幕上，輪到自己時直接看到手牌與評價
     $('[data-bar]').value = at; $('[data-pos]').textContent = `${at + 1} / ${frames.length}`;
     $('[data-prev]').disabled = !at; $('[data-nextf]').disabled = at === frames.length - 1;
     const can = nextMine() >= 0; $('[data-retry]').disabled = !can;
@@ -87,11 +85,11 @@ export function mount(root, { handId, step } = {}) {
     if (!h) { body.innerHTML = '<div class="empty stack"><p>找不到這局牌譜，可能已經清掉了。</p><button class="btn press" data-back>回牌譜</button></div>'; $('[data-open]').hidden = true; return; }
     rec = h; frames = framesOf(h); miss = frames.flatMap((f, k) => f.j && isMiss(f.j) ? [k] : []);
     const max = frames.length - 1;
-    root.insertAdjacentHTML('beforeend', `<div class="foot rp-foot"><div class="rp-track"><input type="range" min="0" max="${max}" value="0" data-bar aria-label="播放位置"><i class="rp-marks">${miss.map(k => `<i class="${frames[k].j.grade}" style="left:${(k / max * 100).toFixed(2)}%"></i>`).join('')}</i></div>
-      <div class="rp-ctl"><button class="icon-btn press" data-play aria-label="自動播放">${icon('play')}</button><button class="icon-btn press" data-prev aria-label="上一步">${icon('back')}</button><small class="num" data-pos></small><button class="icon-btn press" data-nextf aria-label="下一步">${icon('next')}</button><button class="btn ${miss.length ? '' : 'ghost'} press" data-miss ${miss.length ? '' : 'disabled'}>${miss.length ? `下個失誤<i class="chip minor">${miss.length}</i>` : '沒有失誤'}</button></div>
-      <button class="btn main wide press" data-retry>${icon('replay')}從這裡重打</button></div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="foot rp-foot"><div class="rp-ctl"><button class="icon-btn press" data-play aria-label="自動播放">${icon('play')}</button><button class="icon-btn press" data-prev aria-label="上一步">${icon('back')}</button>
+      <div class="rp-track"><input type="range" min="0" max="${max}" value="0" data-bar aria-label="播放位置"><i class="rp-marks">${miss.map(k => `<i class="${frames[k].j.grade}" style="left:${(k / max * 100).toFixed(2)}%"></i>`).join('')}</i><small class="num" data-pos></small></div><button class="icon-btn press" data-nextf aria-label="下一步">${icon('next')}</button></div>
+      <div class="row"><button class="btn press" data-miss ${miss.length ? '' : 'disabled'}>${miss.length ? `下個失誤<i class="chip minor">${miss.length}</i>` : '沒有失誤'}</button><button class="btn main press" data-retry>${icon('replay')}從這裡重打</button></div></div>`);
     $('[data-bar]').oninput = e => { stop(); to(+e.target.value); };
-    at = step == null ? 0 : Math.max(0, frames.findIndex(f => f.i >= step));
+    at = step == null ? 0 : frames.findIndex(f => f.i >= step); if (at < 0) at = max;
     paint();
   }).catch(e => { report(e); if (!dead) body.innerHTML = '<div class="empty stack"><p>這局牌譜讀不出來。</p><button class="btn press" data-back>回牌譜</button></div>'; });
   on(root, {

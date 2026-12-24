@@ -23,14 +23,14 @@ export function meldHtml(m, i) {
   let ts = m.tiles.slice();
   if (m.type === 'chi' && m.claimed != null) ts = [...ts.filter(x => x !== m.claimed).slice(0, 1), m.claimed, ...ts.filter(x => x !== m.claimed).slice(1)];
   const show = kong ? ts.slice(0, 3) : ts, top = kong ? ts[3] : null;
-  return `<span class="ml ${m.type}" data-i="${i}" data-n="${m.tiles.length}">${show.map((id, j) => m.type === 'ankong' && j !== 1 ? `<i class="t bk" data-k="${kindOf(id)}"></i>` : t(id, id === m.claimed ? 'claimed-in' : '')).join('')}${top != null ? t(top, 'top') : ''}</span>`;
+  return `<span class="ml ${m.type}" data-i="${i}" data-n="${m.tiles.length}">${show.map((id, j) => m.type === 'ankong' && j !== 1 ? `<i class="t bk" data-k="${kindOf(id)}"></i>` : t(id, id === m.claimed ? 'claimed-in' : '')).join('')}${top != null ? t(top, 'k4') : ''}</span>`;
 }
 
 export class View {
   constructor(root, m, opt) {
     this.root = root; this.m = m; this.opt = opt; this.sel = null; this.moods = {};
     const v = VENUE_BY_ID[m.venue], skin = opt.skin && opt.skin !== 'auto' ? opt.skin : v?.skin || 'classic';
-    root.innerHTML = `<div class="tb" data-mode="${m.mode}">
+    root.innerHTML = `<div class="tb" data-fx-shake data-mode="${m.mode}">
       <div class="tb-scene">${once('s' + m.venue, () => scene(m.venue))}</div><div class="tb-thumb">${once('t' + m.venue, () => thumb(m.venue))}</div>
       <div class="tb-cloth">${once('k' + skin, () => tableSkin(skin))}</div>
       <canvas class="tb-amb" aria-hidden="true"></canvas>
@@ -42,7 +42,7 @@ export class View {
         <div class="nm"><b>${esc(CHAR_BY_ID[m.seats[s - 1]]?.name || '')}</b><span class="pt num" data-pt="${s}"></span></div>
         <div class="fl" data-fl="${s}"></div><div class="ms" data-ms="${s}"></div><div class="bks" data-bk="${s}"></div></section>`).join('')}
       <div class="mid"><div class="rv r2" data-rv="2"></div><div class="mr"><div class="rv r3" data-rv="3"></div><div class="ctr" data-ctr><div class="cmp">${[0, 1, 2, 3].map(s => `<i class="w w${s}" data-w="${s}"></i>`).join('')}<b class="num" data-left></b></div><div class="rd" data-rd></div></div><div class="rv r1" data-rv="1"></div></div><div class="rv r0" data-rv="0"></div></div>
-      <div class="strip"><div class="me" data-av="0"><span class="wd" data-wind="0"></span><span class="pt num" data-pt="0"></span><span class="cb num" data-combo></span></div><div class="fl" data-fl="0"></div></div>
+      <div class="strip" data-fx-avoid><div class="me" data-av="0"><span class="wd" data-wind="0"></span><span class="pt num" data-pt="0"></span><span class="cb num" data-combo></span></div><div class="fl" data-fl="0"></div></div>
       <div class="ms mine" data-ms="0" data-fx-avoid></div>
       <div class="hand" role="group" aria-label="你的手牌" data-fx-avoid></div>
       <div class="acts" data-fx-avoid><div class="msg" data-msg aria-live="polite"></div><div class="ab" data-ab></div></div>

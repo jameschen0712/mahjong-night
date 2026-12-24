@@ -18,6 +18,7 @@ const any = (r, n, k) => n + Math.floor(r() * k);
 const SFX = {
   shuffle: r => [['wash', r() * 2 - 1, 0.75, 0]],
   build: r => Array.from({ length: 9 }, (_, i) => [any(r, 'c', 6), -3 + r() * 1.5, 0.24 + (i === 8 ? 0.2 : r() * 0.06), i * 0.052 + r() * 0.004, 0, (i - 4) * 0.1]).concat([['h0', 7, 0.16, 0.42]]),
+  deal: r => Array.from({ length: 12 }, (_, i) => [any(r, i % 3 ? 'c' : 'rub', i % 3 ? 6 : 3), -2 + r() * 2.5, i % 3 ? 0.22 + r() * 0.08 : 0.16, i * 0.055 + r() * 0.012, 0, ((i / 3 | 0) - 1.5) * 0.3]),
   dice: r => [['dice', r() * 2 - 1, 0.5, 0]],
   draw: r => [[any(r, 'rub', 3), r() * 2 - 1, 0.3, 0]],
   discard: r => [[any(r, 'd', 5), r() * 2.4 - 1.2, 1.15, 0]],

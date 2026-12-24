@@ -24,7 +24,7 @@ export function layout(W, H, { rows = 2, sat = 0, sab = 0, sal = 0, sar = 0 } = 
     const h = w * 4 / 3;
     for (const sc of wide ? [6, 5, 4, 3] : [3, 4, 5]) {
       const tp = Math.min(Math.floor((L.midW + 1) / w), wide ? 10 : 10), tr = Math.ceil(CAP / tp), sr = Math.ceil(CAP / sc);
-      if (2 * sc * w + cMin + 2 * g > L.midW || (2 * tr + sr) * h + 2 * g > L.midH || sr * h < 88) continue;
+      if (2 * sc * w + cMin + 2 * g > L.midW || (2 * tr + sr) * h + 2 * g > L.midH || sr * h < 84) continue;
       best = { w, h, sc, tp, tr, sr }; break;
     }
   }
@@ -40,8 +40,8 @@ export function handSlots(L, ids, drawn) {
   const rest = ids.filter(i => i !== drawn), n = rest.length + (drawn == null ? 0 : 1), out = [];
   const iw = L.W - L.sal - L.sar, oneRow = !L.two || n <= 9;
   const top = oneRow ? 0 : Math.floor(rest.length / 2), y2 = L.lift + (L.two ? L.hh + 4 : 0);
-  // 左緣固定，摸牌與打牌時其他牌不會左右晃
-  const full = oneRow ? (L.two ? 9 : Math.max(17 - 3 * Math.floor((17 - n) / 3), 2)) : 9;
+  // 以「這個階段最多幾張」置中，摸牌與打牌時其他牌不會左右晃
+  const c = 16 - 3 * Math.floor((17 - n) / 3), full = oneRow ? c + 1 : Math.ceil(c / 2) + 1;
   const x0 = L.sal + (iw - (full * L.hw + L.gap)) / 2;
   rest.forEach((id, i) => out.push(i < top ? { id, x: x0 + i * L.hw, y: L.lift } : { id, x: x0 + (i - top) * L.hw, y: y2 }));
   if (drawn != null) out.push({ id: drawn, x: x0 + (rest.length - top) * L.hw + L.gap, y: y2, drawn: true });

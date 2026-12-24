@@ -17,9 +17,11 @@ export const thumbOf = id => once('t' + id, () => thumb(id));
 export const avatar = (id, s = 56, mood = 'idle') => CHAR_BY_ID[id] ? `<span class="avatar" style="--s:${s}px">${portrait(id, mood)}</span>` : `<span class="avatar avatar-me" style="--s:${s}px"><b>${esc((data().name || '你').slice(0, 1))}</b></span>`;
 export const charName = id => id ? CHAR_BY_ID[id]?.name || id : data().name || '你';
 /** 一排牌。list：實體 id 陣列；opt.kinds=true 代表 list 是 kind；cls(id,i) 可加 class；tag 'button' 可點（data-i data-id） */
-export function tiles(list, { w = 34, kinds = false, cls, tag = 'span', attr, wrap = '' } = {}) {
-  return `<div class="tiles ${wrap}" style="--tw:${typeof w === 'number' ? w + 'px' : w}">${list.map((id, i) => `<${tag} class="pt ${cls?.(id, i) || ''}" data-i="${i}" data-id="${id}" ${tag === 'button' ? 'data-quiet="1"' : ''} ${attr?.(id, i) || ''}>${tileFace(kinds ? id : kindOf(id))}</${tag}>`).join('')}</div>`;
+export function tiles(list, { w = 34, kinds = false, cls, tag = 'span', attr, wrap = '', style = '' } = {}) {
+  return `<div class="tiles ${wrap}" style="--tw:${typeof w === 'number' ? w + 'px' : w};${style}">${list.map((id, i) => `<${tag} class="pt ${cls?.(id, i) || ''}" data-i="${i}" data-id="${id}" ${tag === 'button' ? 'data-quiet="1"' : ''} ${attr?.(id, i) || ''}>${tileFace(kinds ? id : kindOf(id))}</${tag}>`).join('')}</div>`;
 }
+/** 手牌排列：10 張內一排，再多就平均分兩排。side＝左右留白 px，max＝每張最大寬 */
+export const handFit = (n, side = 38, max = 52) => { const per = n <= 10 ? Math.max(9, n) : Math.ceil(n / 2); return { w: `min(calc((100vw - ${side}px) / ${Math.max(9, per)}), ${max}px)`, wrap: 'hand-fit', style: `--per:${per}` }; };
 export const MELD = { chi: '吃', pong: '碰', kong: '明槓', ankong: '暗槓', addkong: '加槓' };
 export const meldsHtml = (ms, w = 26) => ms.map(m => `<span class="meld"><small>${MELD[m.type]}</small>${tiles(m.tiles, { w, wrap: 'tight' })}</span>`).join('');
 export const stars = (n, max = 3, cls = '') => `<span class="stars ${cls}" role="img" aria-label="${n} 顆星，共 ${max} 顆">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}">${icon(i < n ? 'star' : 'starEmpty')}</i>`).join('')}</span>`;

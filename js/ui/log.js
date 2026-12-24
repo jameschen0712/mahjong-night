@@ -17,7 +17,8 @@ export function outcome(h) {
 }
 const FILTER = [['all', '全部', () => true], ['miss', '有失誤', h => h.judges?.some(isMiss)], ['win', '有胡', h => outcome(h)[1] === 'win'], ['gun', '放槍', h => outcome(h)[0] === '放槍']];
 let last = 'all';
-export function mount(root) {
+export function mount(root, { filter } = {}) {
+  if (filter) last = filter;
   let all = [], shown = 30, dead = false;
   root.innerHTML = `${header('牌譜')}<div class="page"><button class="lg-report card tap press" data-report>${icon('chart')}<span><b>弱點報告</b><small data-sum>看看最常虧在哪裡</small></span>${icon('next')}</button>
     <div class="seg">${FILTER.map(([k, t]) => `<button data-f="${k}">${t}</button>`).join('')}</div><div class="list lg-list"></div></div>`;

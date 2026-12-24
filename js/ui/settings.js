@@ -18,12 +18,12 @@ export function mount(root) {
   root.innerHTML = `${header('設定')}<div class="page se">
     <section class="card stack"><h2 class="sub">聲音</h2>${range('music', '音樂', 'music', s.music)}${range('sfx', '音效', 'sound', s.sfx)}</section>
     <section class="card stack"><h2 class="sub">打牌手感</h2>
-      <div class="se-f"><span>電腦出牌速度</span>${seg('speed', [[1, '一般'], [2, '快'], [9, '瞬間']], s.speed)}</div>
+      <div class="se-f"><span>電腦出牌速度</span>${seg('speed', [[1, '一般'], [2, '快'], [4, '瞬間']], s.speed)}</div>
       <div class="se-f"><span>怎麼打出一張牌</span>${seg('tap', [['double', '點兩下'], ['single', '點一下']], s.tap)}<small class="muted" data-note></small></div>
       <div class="se-f"><span>自己的手牌</span>${seg('rows', [[2, '兩排，牌比較大'], [1, '一排']], s.rows)}</div>
       ${sw('reduced', '減少動畫', '', s.reduced)}</section>
     <section class="card stack"><h2 class="sub">牌桌輔助</h2>
-      ${sw('hints', '聽牌提示', '聽什麼、剩幾張、有幾台', s.hints)}${sw('danger', '安全牌標示', '有人快胡時，標出比較安全的牌', s.danger)}${sw('coach', '教練按鈕', '想不通時問一下', s.coach)}</section>
+      ${sw('hints', '聽牌提示', '聽什麼、剩幾張、有幾台', s.hints)}${sw('danger', '安全牌標示', '有人快胡時，標出比較安全的牌', s.danger)}${sw('coach', '即時評語', '打完每一手，馬上說好不好', s.coach)}</section>
     <section class="card stack"><h2 class="sub">規則</h2>
       <div class="se-f"><span>底 / 每台</span>${seg('stake', stake, `${r.base}-${r.unit}`)}</div>
       ${sw('multiRon', '一炮多響', '關掉就是截胡，只有最近的一家能胡', r.multiRon)}

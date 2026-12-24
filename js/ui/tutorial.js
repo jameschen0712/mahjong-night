@@ -5,7 +5,7 @@ import { kindOf, nameOf, sortIds } from '../tiles.js';
 import { onTutorial } from '../progress.js';
 import { data } from '../store.js';
 import { portrait } from '../art/characters.js';
-import { icon, on, tiles, tileFace, esc, celebrate } from './pagekit.js';
+import { icon, on, tiles, tileFace, esc, celebrate, handFit } from './pagekit.js';
 import { enter } from './career.js';
 import * as audio from '../audio.js';
 import * as fx from '../fx.js';
@@ -24,15 +24,16 @@ export function mount(root) {
   function deskHtml(st) {
     if (st.showcase && st.id !== 'defense') return st.flowers ? `<div class="tu-show"><small>花牌</small>${tiles(st.flowers, { w: 34 })}</div>` : '';
     const r = (st.rivers || [[], [], [], []]).map((x, k) => st.offer?.from === k ? [...x, st.offer.id] : x);
-    const col = k => `<div class="tu-r r${k} ${st.offer?.from === k ? 'hot' : ''}"><small>${POS[k]}</small>${tiles(r[k], { w: 30, cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : '' })}</div>`;
+    const col = k => `<div class="tu-r tr${k} ${st.offer?.from === k ? 'hot' : ''}"><small>${POS[k]}</small>${tiles(r[k], { w: 30, cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : '' })}</div>`;
     return `<div class="tu-table ${st.target === 'river' ? 'focus' : ''}">${[2, 3, 1, 0].map(col).join('')}</div>`;
   }
   function handHtml(st) {
-    const tag = 'button', cls = (id, n) => `${solved && good(st, id) && st.action.type === 'tapTile' ? 'win' : ''}`;
+    const tag = 'button', cls = id => `${solved && good(st, id) && st.action.type === 'tapTile' ? 'win' : ''}`;
     const row = (ids, o = {}) => tiles(ids, { w: 'var(--tuw)', tag, cls, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}`, ...o });
     const melds = (st.melds || []).length ? `<div class="tu-melds">${st.melds.map(m => `<span><small>${m.type === 'chi' ? '吃' : '碰'}</small>${tiles(m.tiles, { w: 32, wrap: 'tight' })}</span>`).join('')}</div>` : '';
     if (st.groups) return `<div class="tu-groups">${st.groups.map(g => `<span>${row(g, { wrap: 'tight' })}</span>`).join('')}</div>`;
-    return `${melds}<div class="tu-row">${row(sortIds(st.hand))}${st.drawn != null ? `<div class="tu-drawn"><small>剛摸的</small>${row([st.drawn])}</div>` : ''}</div>`;
+    const all = sortIds(st.hand); if (st.drawn != null) all.push(st.drawn);
+    return `${melds}${tiles(all, { ...handFit(all.length), tag, wrap: 'hand-fit tu-row', cls: (id, n) => `${cls(id)} ${id === st.drawn && n === all.length - 1 ? 'drawn' : ''}`, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}` })}`;
   }
   function actHtml(st) {
     if (solved) return `<button class="btn main big wide press" data-next>${i === TUTORIAL.length - 1 ? '學會了' : '下一步'}${icon('next')}</button>`;
@@ -46,7 +47,7 @@ export function mount(root) {
   function paint() {
     const st = TUTORIAL[i];
     desk.innerHTML = deskHtml(st); hand.innerHTML = handHtml(st); hand.className = `tu-hand ${st.groups || st.showcase && st.id !== 'defense' ? 'show' : ''} ${solved ? '' : ['tapTile', 'discard'].includes(st.action.type) ? 'live' : ''}`; actEl.innerHTML = actHtml(st);
-    root.classList.toggle('lone', st.showcase && st.id !== 'defense');
+    root.classList.toggle('lone', !!st.showcase && st.id !== 'defense');
     $('[data-n]').textContent = `${i + 1}/${TUTORIAL.length}`;
     root.querySelectorAll('.tu-prog i').forEach((e, k) => { e.className = k < i || (k === i && solved) ? 'on' : k === i ? 'now' : ''; });
   }

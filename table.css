@@ -10,7 +10,7 @@
 .tb-scene, .tb-thumb, .tb-cloth, .tb-amb, .tb-tap { position: absolute; pointer-events: none; }
 .tb-scene { inset: 0; display: none; } .tb-thumb { left: 0; right: 0; top: 0; height: calc(var(--midy) + 24px); overflow: hidden; }
 .tb-thumb svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .tb-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 14, 26, .78), rgba(14, 14, 26, .3) 60%, rgba(14, 14, 26, .55)); }
-.tb-cloth { left: -7px; right: -7px; top: calc(var(--midy) - 14px); bottom: -14px; filter: drop-shadow(0 -5px 0 #1a1420); }
+.tb-cloth { left: -7px; right: -7px; top: calc(var(--midy) - 14px); bottom: -14px; box-shadow: 0 -5px 0 #1a1420; }
 .tb-cloth svg { width: 100%; height: 100%; display: block; }
 .tb-amb { inset: 0; width: 100%; height: 100%; opacity: .5; }
 .tb-tap { inset: 0; pointer-events: auto; }
@@ -41,7 +41,7 @@
 @keyframes tb-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 .fl { display: flex; flex-wrap: wrap; align-items: center; } .fl .t { width: 14px; height: 18.7px; } .fl em { display: none; font: 800 13px/1 var(--sans); margin-left: 3px; }
 .ms { display: flex; } .ml { position: relative; display: flex; } .ml .t { width: var(--mw); height: calc(var(--mw) * 4 / 3); }
-.ml .t.top { position: absolute; left: var(--mw); top: calc(var(--mw) * -.34); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)); }
+.ml .t.k4 { position: absolute; left: var(--mw); top: calc(var(--mw) * -.34); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)); }
 .ml.kong, .ml.ankong, .ml.addkong { margin-top: calc(var(--mw) * .34); }
 .bks { display: flex; } .bks .cnt { display: none; font: 800 13px/18px var(--sans); padding: 0 5px; border-radius: 6px; background: rgba(12, 12, 24, .7); }
 
@@ -80,12 +80,12 @@
 
 /* 自己的資訊列與副露 */
 .strip { position: absolute; z-index: 5; left: calc(var(--sal) + 10px); bottom: calc(var(--handh) + var(--barh)); height: var(--striph); display: grid; align-content: center; gap: 1px; }
-.strip .me { position: relative; display: flex; align-items: center; gap: 6px; } .strip .wd { position: static; } .strip .pt { font-size: 15px; text-shadow: 0 1px 2px #000; } .strip.turn .wd { box-shadow: 0 0 0 2px var(--lamp), 0 0 10px 3px rgba(255, 184, 77, .8); }
+.strip .me { position: relative; display: flex; align-items: center; gap: 9px; } .strip .wd { position: static; } .strip .pt { font-size: 15px; text-shadow: 0 1px 2px #000; } .strip.turn .wd { box-shadow: 0 0 0 2px var(--lamp), 0 0 10px 3px rgba(255, 184, 77, .8); }
 .cb { font: italic 900 13px/1 var(--sans); color: #8ff0de; text-shadow: 0 1px 2px #000; }
 .strip .fl .t { width: 15px; height: 20px; } .strip .fl { flex-wrap: nowrap; }
 .mine { position: absolute; z-index: 5; right: calc(var(--sar) + 8px); bottom: calc(var(--handh) + var(--barh) + 3px); gap: 5px; align-items: flex-end; justify-content: flex-end; --mw: 26px; } .mine[data-n="3"] { --mw: 23px; }
 .small .mine { --mw: 23px; } .small .mine[data-n="3"] { --mw: 20px; }
-.onerow:not(.wide) .mine { left: calc(var(--sal) + 8px); bottom: calc(var(--handh) - var(--hh) - var(--sab) + 6px); justify-content: center; gap: 7px; --mw: 32px; } .onerow:not(.wide) .mine[data-n="4"] { --mw: 27px; } .onerow:not(.wide) .mine[data-n="5"] { --mw: 21.5px; } .small.onerow:not(.wide) .mine { --mw: 31px; } .small.onerow:not(.wide) .mine[data-n="4"] { --mw: 25px; } .small.onerow:not(.wide) .mine[data-n="5"] { --mw: 19.5px; }
+.onerow:not(.wide) .mine { left: calc(var(--sal) + 8px); bottom: calc(var(--handh) - var(--hh) - var(--sab)); justify-content: center; gap: 7px; --mw: 32px; } .onerow:not(.wide) .mine[data-n="4"] { --mw: 27px; } .onerow:not(.wide) .mine[data-n="5"] { --mw: 21.5px; } .small.onerow:not(.wide) .mine { --mw: 31px; } .small.onerow:not(.wide) .mine[data-n="4"] { --mw: 25px; } .small.onerow:not(.wide) .mine[data-n="5"] { --mw: 19.5px; }
 
 /* 手牌 */
 .hand { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: var(--handh); touch-action: none; }
@@ -119,7 +119,7 @@
 .wide .strip { bottom: calc(var(--handh) + 4px); height: calc(var(--barh) - 6px); left: calc(var(--sal) + 14px); } .wide .strip .fl .t { width: 18px; height: 24px; }
 .wide .mine { left: calc(var(--sal) + 170px); right: auto; bottom: calc(var(--handh) + 6px); --mw: 33px; } .wide .mine[data-n="4"], .wide .mine[data-n="5"] { --mw: 28px; } .wide.low .mine { --mw: 24px; left: calc(var(--sal) + 132px); } .wide.low .mine[data-n="4"], .wide.low .mine[data-n="5"] { --mw: 20px; }
 .wide .acts { left: auto; width: auto; right: calc(var(--sar) + 14px); max-width: 62%; min-width: 300px; bottom: calc(var(--handh) + 2px); min-height: calc(var(--barh) - 6px); } .wide .msg { justify-content: flex-end; } .wide .msg .pill { white-space: nowrap; } .wide.low .ab .btn { min-height: 46px; }
-.wide .s2 { left: 50%; right: auto; width: min(660px, 56%); transform: translateX(-50%); top: calc(var(--sat) + 1px); grid-template-columns: auto auto 1fr; --mw: 26px; } .wide.low .s2 { --mw: 17px; }
+.wide .s2 { left: 50%; right: auto; width: min(660px, calc(100% - 410px)); transform: translateX(-50%); top: calc(var(--sat) + 1px); grid-template-columns: auto auto 1fr; --mw: 26px; } .wide.low .s2 { --mw: 17px; }
 .wide .s2 .bks i { width: 19px; height: 25.3px; } .wide.low .s2 .bks i { width: 11.5px; height: 15.3px; } .wide .s2 .fl .t { width: 18px; height: 24px; } .wide.low .s2 .fl .t { width: 14px; height: 18.7px; } .wide .s2 .nm b { font-size: 16px; } .wide.low .s2 .nm b { font-size: 14px; }
 .wide.m2 .s2 .fl { left: 150px; } .wide.low.m2 .s2 .fl { left: 118px; top: 0; } .wide .s2 .ms { bottom: 0; }
 .wide .s1, .wide .s3 { width: var(--sidew); --av: 64px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr; justify-items: start; align-content: start; align-items: center; gap: 7px 11px; text-align: left; top: calc(var(--midy) + 40px); --mw: 27px; } .wide.low .s1, .wide.low .s3 { --av: 46px; top: calc(var(--midy) + 16px); gap: 5px 9px; --mw: 17.5px; }
@@ -130,7 +130,7 @@
 .wide .cmp { --c: min(var(--ctr), 132px, calc(var(--sh) - 30px)); } .wide.low .rd b { font-size: 14px; } .wide.low .ctr { gap: 2px; } .wide.low .rd { grid-auto-flow: column; gap: 5px; align-items: center; } .wide.low .cmp { --c: calc(var(--sh) - 24px); }
 
 /* ── 結算 ── */
-.over { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; background: rgba(12, 12, 24, .93); animation: sh-fade .2s; }
+.over { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; background: rgba(12, 12, 24, .965); animation: sh-fade .2s; }
 .over-in { flex: 1; min-height: 0; width: 100%; max-width: 660px; overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--sat) + 14px) 14px 12px; display: grid; gap: 12px; align-content: start; scrollbar-width: thin; }
 .over-foot { flex: none; width: 100%; max-width: 660px; padding: 10px 14px calc(var(--sab) + 12px); display: flex; gap: 10px; border-top: 1px solid var(--hair); } .over-foot .btn { flex: 1; } .over-foot .btn.main, .over-foot .btn.go { flex: 2; }
 .wr { display: flex; align-items: center; gap: 13px; } .wr .avatar { --s: 78px; } .wr h2 { font: 900 25px/1.25 var(--brush); letter-spacing: .05em; } .wr p { color: var(--mute); font-size: 14px; } .wr .big { margin-left: auto; text-align: right; flex: none; font: 900 40px/1 var(--sans); color: var(--lamp); } .wr .big small { font-size: 16px; margin-left: 2px; }
@@ -153,3 +153,19 @@
 .ad { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border-radius: 11px; background: #191c33; } .ad.best { background: #3a2c12; box-shadow: 0 0 0 2px var(--lamp); } .ad .t { width: 34px; height: 45.3px; } .ad .ts { display: flex; } .ad p { grid-column: 2; font-size: 14px; line-height: 1.5; color: #d9d3e2; } .ad b { font-size: 16px; }
 .tt { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 18px; } .tt div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--hair); font-size: 15px; } .tt b { color: var(--lamp); }
 .set { display: grid; gap: 6px; } .set > b { font-size: 14px; color: var(--mute); font-weight: 700; }
+.wt2 { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: #191c33; font-weight: 700; font-size: 14px; line-height: 1.35; } .wt2 .t { width: 32px; height: 42.7px; }
+.cmp2 strong { font-size: 16px; }
+/* 開局與流局字幕 */
+.intro { position: absolute; z-index: 20; left: 0; right: 0; top: calc(var(--midy) + var(--midh) * .5 - 64px); height: 116px; display: grid; place-content: center; justify-items: center; pointer-events: none; background: linear-gradient(90deg, rgba(18, 16, 34, 0), rgba(18, 16, 34, .93) 18% 82%, rgba(18, 16, 34, 0)); border-block: 2px solid; border-image: linear-gradient(90deg, transparent, var(--lamp) 25% 75%, transparent) 1; animation: tb-intro .26s cubic-bezier(.2, 1, .3, 1); transition: opacity .18s; } .intro.out { opacity: 0; }
+.intro b { font: 900 46px/1.15 var(--brush); letter-spacing: .14em; margin-right: -.14em; color: var(--cream); } .intro span { font-weight: 700; font-size: 16px; color: #ffdc9c; }
+@keyframes tb-intro { from { transform: scaleY(.1); opacity: 0; } }
+/* 對手的牌：還沒吃碰時貼著桌緣 */
+.tb:not(.m2) .s2 .bks { position: absolute; right: 0; bottom: 2px; } .tb:not(.m2) .s2 .fl { bottom: auto; top: 2px; }
+.wide .s1, .wide .s3 { grid-template-rows: auto auto auto auto; }
+.wide .strip { left: max(calc(var(--sal) + 14px), calc(50% - 640px)); } .wide:not(.low) .mine { left: max(calc(var(--sal) + 170px), calc(50% - 480px)); } .wide .acts { right: max(calc(var(--sar) + 14px), calc(50% - 640px)); }
+.over-foot .btn { white-space: nowrap; padding-inline: 10px; }
+.tb:has(.intro) .ctr { opacity: 0; }
+body:has(.screen-table) #toast { bottom: auto; top: calc(var(--sat) + 54px); }
+.hand:has(.drag) { z-index: 9; }
+@media (min-aspect-ratio: 1/1) { .over .fx-tai { grid-template-columns: 1fr 1fr; } }
+.onerow:not(.wide) .mine .t.k4 { top: calc(var(--mw) * -.22); } .onerow:not(.wide) .mine :is(.kong, .ankong, .addkong) { margin-top: calc(var(--mw) * .22); }

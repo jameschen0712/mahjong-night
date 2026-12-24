@@ -40,7 +40,7 @@ function fallbackJudge(v, l, a) {
   if (a.t !== 'discard') return null;
   const ds = guard(() => discards(v), []), me = ds.find(d => d.kind === kindOf(a.id)), b = ds[0]; if (!me || !b) return null;
   const r = me.shanten > b.shanten ? 0 : b.total ? me.total / b.total : 1, grade = me.shanten > b.shanten ? 'bad' : r > .92 ? 'good' : r > .7 ? 'ok' : 'minor';
-  return { type: 'discard', grade, score: { good: 100, ok: 85, minor: 45, bad: 0 }[grade], best: l.find(x => x.t === 'discard' && kindOf(x.id) === b.kind), title: grade === 'bad' ? '退了一步' : grade === 'minor' ? '進張變少了' : '不錯', why: `打${nameOf(b.kind)}有 ${b.total} 張進張，你打的有 ${me.total} 張。` };
+  return { type: 'discard', grade, score: { good: 100, ok: 85, minor: 45, bad: 0 }[grade], best: l.find(x => x.t === 'discard' && kindOf(x.id) === b.kind), title: grade === 'bad' ? '退了一步' : grade === 'minor' ? '進張變少了' : '不錯', why: me.shanten > b.shanten ? `打${nameOf(b.kind)}還差 ${b.shanten} 張聽牌，你這樣打會變成差 ${me.shanten} 張。` : `打${nameOf(b.kind)}有 ${b.total} 張進張，你打的有 ${me.total} 張。` };
 }
 export function actionText(a, v) {
   if (!a) return ''; if (typeof a === 'string') return a;

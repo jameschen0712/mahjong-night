@@ -126,3 +126,4 @@ svg.tile { display: block; }
 .scene .fan { transform-box: fill-box; transform-origin: center; animation: spin 1.1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 .reduced *, .reduced *::before, .reduced *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-wrap, .scene * { animation: none !important; } }
+@media (min-aspect-ratio: 1/1) { .scene:not(.title-art) { height: 178vw; top: -13vw; } }
