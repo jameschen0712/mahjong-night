@@ -23,7 +23,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const num = (n) => Math.round(n).toLocaleString('en-US');
-const list = (x) => (x == null ? [] : x instanceof Element || typeof x === 'string' ? [x] : Array.from(x));
+const elOf = (x) => { if (typeof x === 'string') { try { return D.querySelector(x); } catch (e) { return null; } } return x instanceof Element ? x : null; };
+const list = (x) => (x == null ? [] : typeof x === 'string' ? list(elOf(x)) : x instanceof Element || !(Symbol.iterator in Object(x)) ? [x] : Array.from(x));
 
 /* ───────── 工作排程：可加速、可跳過、有逾時保險 ───────── */
 
@@ -191,7 +192,7 @@ function angleOf(el) {
 // → {x,y 中心（圖層座標）, w,h 未旋轉尺寸, rot, el, ok}
 function pose(t) {
   if (t && t.isPose) return t;
-  if (typeof t === 'string') t = D.querySelector(t);
+  if (typeof t === 'string') t = elOf(t);
   const v = view();
   const p = { isPose: true, x: v.w / 2, y: v.h / 2, w: 40, h: 54, rot: 0, el: null, ok: false };
   if (!t) return p;
@@ -214,7 +215,7 @@ function pose(t) {
   p.ok = true;
   return p;
 }
-const tileLike = (p) => p.ok && p.w <= 130 && p.h <= 170 && p.h / p.w > 0.55 && p.h / p.w < 2.1;
+const tileLike = (p) => p.ok && p.w <= 130 && p.h <= 170 && p.h / p.w > 0.55 && p.h / p.w < 2.1 && Math.abs(p.h / p.w - 1) > 0.09; // 正方形多半是頭像或容器
 
 function fill(node, html, src) {
   if (typeof html === 'string') node.innerHTML = html;
@@ -380,9 +381,9 @@ const WARM = ['#ffb84d', '#fff3dc', '#ff8a3d'];
 const PAPER = [['#ff4f5e', '#b52a3f'], ['#ffb84d', '#c77a1d'], ['#35c9b8', '#1c7d78'], ['#fff3dc', '#cdb893'], ['#7a6cf0', '#4a3fae']];
 const LIFE = { spark: 420, coin: 900, star: 700, petal: 1500, smoke: 700 };
 
-function spray(kind, x, y, n, pow = 1) {
+function spray(kind, x0, y0, n, pow = 1, r = 0) { // r：起始半徑，避免蓋住主體
   for (let i = 0; i < n; i++) {
-    const a = rnd(6.283), v = rnd(0.35, 1) * pow, cx = Math.cos(a), sy = Math.sin(a);
+    const a = rnd(6.283), v = rnd(0.35, 1) * pow, cx = Math.cos(a), sy = Math.sin(a), x = x0 + cx * r, y = y0 + sy * r;
     if (kind === 'spark') {
       emit(i % 4 === 0
         ? { x, y, vx: cx * v * 190, vy: sy * v * 190, drag: 3, g: 260, life: rnd(0.25, 0.5), s0: rnd(12, 22), s1: 3, img: glow('#ffb84d'), add: 1 }
@@ -394,7 +395,7 @@ function spray(kind, x, y, n, pow = 1) {
     } else if (kind === 'petal') {
       emit({ x, y, vx: cx * v * 230, vy: sy * v * 200 - 110, drag: 1.9, g: 150, life: rnd(1, 1.55), s0: rnd(12, 21), s1: 12, img: pick([petalSp('#ffd3d8', '#ff7f94'), petalSp('#fff3dc', '#ffb3b8')]), flip: rnd(3, 6), ph: rnd(6), rot: rnd(6), vr: rnd(-3, 3), sway: 34 });
     } else {
-      emit({ x: x + cx * 6, y: y + sy * 5, vx: cx * v * 120, vy: sy * v * 60 - 26, drag: 3.4, life: rnd(0.4, 0.72), s0: rnd(16, 28), s1: rnd(46, 84), a: 0.55, img: puff('#d9cbb8'), rot: rnd(6), vr: rnd(-0.6, 0.6), fade: 0.8 });
+      emit({ x: x + cx * 16, y: y + sy * 8, vx: cx * v * 120, vy: sy * v * 60 - 26, drag: 3.4, life: rnd(0.4, 0.72), s0: rnd(16, 28), s1: rnd(46, 84), a: 0.55, img: puff('#d9cbb8'), rot: rnd(6), vr: rnd(-0.6, 0.6), fade: 0.8 });
     }
   }
 }
@@ -442,6 +443,7 @@ export function shake(level = 1) {
 
 /** 牌牆升起：el 的子元素依序推出。 */
 export function buildWall(el) {
+  if (typeof el === 'string') el = elOf(el);
   return run(2000, (j) => {
     const kids = el && el.children && el.children.length ? [...el.children] : list(el);
     const per = Math.min(18, 420 / Math.max(1, kids.length));
@@ -466,13 +468,13 @@ export function dealTiles(fromEl, toEls, html) {
       const s = rows.map((r) => chunk([...r]));
       for (let i = 0; i < Math.max(...s.map((r) => r.length)); i++) s.forEach((r) => r[i] && packs.push(r[i]));
     } else packs = chunk(rows);
-    const A = pose(fromEl);
+    const A = pose(fromEl), V = view();
     let items = packs.map((pk) => pk.map((el) => ({ el, B: pose(el) })));
-    if (items.length && !items.flat().some((x) => tileLike(x.B))) { // 容器：每家四輪、每輪四張
+    if (items.length && (rows.length <= 4 && !Array.isArray(rows[0]) || !items.flat().some((x) => tileLike(x.B)))) { // 容器：每家四輪、每輪四張
       const seats = items.flat(); items = [];
       for (let r = 0; r < 4; r++) for (const s of seats) {
         const c = Math.cos(s.B.rot * 0.01745), sn = Math.sin(s.B.rot * 0.01745);
-        items.push([0, 1, 2, 3].map((k) => { const o = (k - 1.5) * 24; return { box: 1, B: { ...s.B, x: s.B.x + o * c, y: s.B.y + o * sn, w: 24, h: 32 } }; }));
+        items.push([0, 1, 2, 3].map((k) => { const o = (k - 1.5) * 24; return { box: 1, B: { ...s.B, x: clamp(s.B.x, 52, V.w - 52) + o * c, y: s.B.y + o * sn, w: 24, h: 32 } }; }));
       }
     }
     if (isReduced()) { await Promise.all(items.flat().map((x) => j.anim(x.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, fill: 'none' }))); return; }
@@ -572,12 +574,14 @@ export function claim(els, toEl, kind = 'pong') {
     const order = [cIdx, ...slots.map((_, i) => i).filter((i) => i !== cIdx)];
     const c = Math.cos(T.rot * 0.01745), sn = Math.sin(T.rot * 0.01745);
     const mid = { x: slots.reduce((a, s) => a + s.x, 0) / n, y: slots.reduce((a, s) => a + s.y, 0) / n };
+    const V = view(), xs = slots.map((q, i) => q.x + Math.sign(i - cIdx) * 20 * c);
+    const hw = slots[0].w * 0.62, sx = Math.max(0, hw - Math.min(...xs)) - Math.max(0, Math.max(...xs) + hw - V.w);
     const fly = src.map((s, i) => {
       const B = slots[order[i]], side = Math.sign(order[i] - cIdx);
       if (s.A.el && s.A.el.isConnected) j.hide(s.A.el);
       const node = flyer(j, s.html, s.A, B);
       node.style.zIndex = i ? 1 : 2;
-      const up = { ...B, x: B.x + side * 20 * c, y: B.y + side * 20 * sn - (i ? 6 : 34) };
+      const up = { ...B, x: B.x + side * 20 * c + sx, y: B.y + side * 20 * sn - (i ? 6 : 34) };
       const sb = i ? 1.15 : 1.65;
       j.anim(node, arc(s.A, up, B, { lift: i ? 8 : 40, spin: i ? 0 : 24, steps: 8, sb }), { duration: 170 });
       return { node, B, up, sb };
@@ -664,7 +668,7 @@ export function callout(seatEl, text) {
     const row = j.el('fx-row', null, box);
     const g = glyphs(j, row, text, size);
     const dx = clamp((p.x - x) * 0.6, -90, 90), dy = clamp((p.y - y) * 0.6, -90, 90);
-    j.anim(ink, [{ transform: 'rotate(-7deg) scale(.1,.7)', opacity: 0 }, { transform: 'rotate(-7deg) scale(1.06,1)', opacity: 1, offset: 0.7 }, { transform: 'rotate(-7deg) scale(1)', opacity: 1 }], { duration: 170, easing: EASE_OUT });
+    j.anim(ink, [{ transform: 'scale(.1,.7)', opacity: 0 }, { transform: 'scale(1.06,1)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 170, easing: EASE_OUT });
     j.at(150, () => { spray(c.p || 'spark', x, y, c.p === 'petal' ? 16 : 14, 0.95); if (c.shake) shake(c.shake); });
     await Promise.all(g.map((e, i) => j.anim(e, [
       { transform: `translate(${dx}px,${dy}px) scale(.3) rotate(-16deg)`, opacity: 0 },
@@ -675,7 +679,7 @@ export function callout(seatEl, text) {
     j.go();
     await j.wait(isReduced() ? 420 : 330);
     await j.anim(box, [{ transform: 'none', opacity: 1 }, { transform: 'translate(0px,-14px) scale(1.06)', opacity: 0 }], { duration: 150, easing: 'ease-in' });
-  }, null, [seatEl instanceof Element ? seatEl : cv, 'call']);
+  }, null, [elOf(seatEl) || cv, 'call']);
 }
 async function winCall(j, c, text, x, y, W, H, size, v) {
   const dim = j.el('fx-dim');
@@ -696,7 +700,7 @@ async function winCall(j, c, text, x, y, W, H, size, v) {
     spray('spark', gx, y, 46, 1.5); spray('smoke', gx, y + size * 0.3, 8, 1.8);
     if (i === 0) {
       j.anim(flash, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' });
-      j.anim(ink, [{ transform: 'rotate(-6deg) scale(.35,.6)', opacity: 1 }, { transform: 'rotate(-6deg) scale(1.14,1.12)', opacity: 1, offset: 0.35 }, { transform: 'rotate(-6deg) scale(1.04)', opacity: 1 }], { duration: 300, easing: EASE_OUT });
+      j.anim(ink, [{ transform: 'scale(.35,.6)', opacity: 1 }, { transform: 'scale(1.14,1.12)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 300, easing: EASE_OUT });
       j.anim(ray, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.75, offset: 0.12 }, { transform: 'scale(1.12) rotate(3deg)', opacity: 0.4 }], { duration: 1000, easing: 'ease-out' });
       ring(j, x, y, size * 3, '#ffb84d', 420);
     }
@@ -724,11 +728,12 @@ async function winCall(j, c, text, x, y, W, H, size, v) {
 
 /** 手牌容器（或牌陣列）依序攤開；最後一張（或 .win-tile/[data-win]）特別亮相。 */
 export function winReveal(el) {
+  if (typeof el === 'string') el = elOf(el);
   return run(4000, async (j) => {
     const kids = el instanceof Element ? [...el.children] : list(el);
     if (!kids.length) return;
     const w = kids.find((k) => k.matches && k.matches('[data-win],.win-tile')) || kids[kids.length - 1];
-    const rest = kids.filter((k) => k !== w), per = Math.min(38, 520 / Math.max(1, rest.length));
+    const p = pose(w), rest = kids.filter((k) => k !== w), per = Math.min(38, 520 / Math.max(1, rest.length));
     const all = rest.map((k, i) => j.anim(k, [
       { transform: 'perspective(420px) translate(0px,-12px) rotateX(-86deg)', opacity: 0 },
       { transform: 'perspective(420px) translate(0px,-9px) rotateX(16deg) scale(1.08)', opacity: 1, offset: 0.55 },
@@ -743,7 +748,7 @@ export function winReveal(el) {
       { transform: 'none', opacity: 1 },
     ], { duration: 340, delay: rest.length * per + 120, easing: 'ease-in', fill: 'backwards' }));
     const t = rest.length * per + 120 + 210;
-    j.at(t, () => { const p = pose(w); spray('spark', p.x, p.y, 24, 0.95); spray('star', p.x, p.y, 8, 0.8); ring(j, p.x, p.y, 130, '#ffb84d'); shake(1.2); });
+    j.at(t, () => { spray('spark', p.x, p.y, 24, 1.1, 18); spray('star', p.x, p.y, 8, 1, 20); ring(j, p.x, p.y, 130, '#ffb84d'); shake(1.2); });
     await Promise.all(all);
     await j.wait(120);
   }, null, [el, 'reveal']);
@@ -751,28 +756,28 @@ export function winReveal(el) {
 
 /** 清空 el 後寫入台數表並逐條蹦出；內容在完成後保留。items: [{name, tai}] */
 export function taiList(el, items) {
+  if (typeof el === 'string') el = elOf(el);
   const its = list(items);
   if (!el) return Promise.resolve();
   const sum = its.reduce((a, b) => a + (Number(b.tai) || 0), 0);
-  let total;
+  const wrap = D.createElement('div');
+  wrap.className = `fx-tai${its.length > 6 ? ' two' : ''}`;
+  const rows = its.map((it) => {
+    const r = D.createElement('div'); r.className = 'fx-tai-row';
+    const a = D.createElement('span'); a.textContent = it.name;
+    const b = D.createElement('b'); b.textContent = it.tai; const u = D.createElement('i'); u.textContent = '台'; b.appendChild(u);
+    r.append(a, b); wrap.appendChild(r); return r;
+  });
+  const tot = D.createElement('div'); tot.className = 'fx-tai-total';
+  const lab = D.createElement('span'); lab.textContent = '合計';
+  const total = D.createElement('strong'); const u = D.createElement('i'); u.textContent = '台';
+  total.textContent = sum; tot.append(lab, total, u); wrap.appendChild(tot);
+  el.replaceChildren(wrap); // 先寫入完整內容，背景分頁也看得到結果
   return run(9000, async (j) => {
-    const wrap = D.createElement('div');
-    wrap.className = `fx-tai${its.length > 6 ? ' two' : ''}`;
-    const rows = its.map((it) => {
-      const r = D.createElement('div'); r.className = 'fx-tai-row';
-      const a = D.createElement('span'); a.textContent = it.name;
-      const b = D.createElement('b'); b.textContent = it.tai; const u = D.createElement('i'); u.textContent = '台'; b.appendChild(u);
-      r.append(a, b); wrap.appendChild(r); return r;
-    });
-    const tot = D.createElement('div'); tot.className = 'fx-tai-total';
-    const lab = D.createElement('span'); lab.textContent = '合計';
-    total = D.createElement('strong'); const u = D.createElement('i'); u.textContent = '台';
-    total.textContent = '0'; tot.append(lab, total, u); wrap.appendChild(tot);
-    el.replaceChildren(wrap);
-    if (j.done) return; // 背景分頁：直接呈現結果
     if (isReduced()) { total.textContent = sum; await j.anim(wrap, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, fill: 'none' }); return; }
     const per = its.length ? clamp(1700 / its.length, 110, 260) : 0;
     let acc = 0;
+    total.textContent = '0';
     j.anim(tot, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'none' });
     rows.forEach((r, i) => {
       const big = (Number(its[i].tai) || 0) >= 4;
@@ -784,18 +789,15 @@ export function taiList(el, items) {
         acc += Number(its[i].tai) || 0; total.textContent = acc;
         const k = Math.min(1.7, 1.2 + acc * 0.02);
         j.anim(total, [{ transform: `scale(${k})` }, { transform: 'none' }], { duration: 170, easing: 'ease-out', fill: 'none' });
-        if (big) { const p = pose(r); spray('spark', p.x + p.w * 0.36, p.y, 12, 0.7); shake(0.7); }
+        if (big) { const p = pose(r); spray('spark', p.x + p.w * 0.46, p.y, 12, 0.7, 12); shake(0.7); }
       });
     });
     await j.wait(rows.length * per + 170);
     if (j.done) return;
     const p = pose(total);
-    ring(j, p.x, p.y, 150, '#ff4f5e', 320); spray('star', p.x, p.y, Math.min(22, 6 + sum), 0.9);
+    ring(j, p.x, p.y, 150, '#ff4f5e', 320); spray('star', p.x, p.y, Math.min(20, 6 + sum), 1.1, 34);
     await j.anim(total, [{ transform: 'scale(1)' }, { transform: 'scale(1.75)', offset: 0.3 }, { transform: 'scale(.95)', offset: 0.7 }, { transform: 'none' }], { duration: 320, easing: 'ease-out', fill: 'none' });
-  }, () => {
-    if (!total) return;
-    total.textContent = sum;
-  }, [el, 'tai']);
+  }, () => { total.textContent = sum; }, [el, 'tai']);
 }
 
 /** 銅錢由付款者飛向收款者，兩端浮出 −n / +n。 */
@@ -829,6 +831,7 @@ export function pointsTo(fromEl, toEl, n) {
 
 /** 數字滾動；fmt 可自訂格式。 */
 export function countUp(el, a, b, fmt = num) {
+  if (typeof el === 'string') el = elOf(el);
   if (!el) return Promise.resolve();
   a = Number(a) || 0; b = Number(b) || 0;
   return run(2500, async (j) => {
@@ -860,7 +863,7 @@ export function combo(n, el) {
     const p = el ? pose(el) : { x: v.w - W / 2 - 6, y: v.h * 0.3 };
     const x = clamp(p.x, W / 2 + 6, v.w - W / 2 - 6), y = clamp(p.y, H / 2 + 6, v.h - H / 2 - 6);
     const box = j.el(`fx-combo t${tier}`, { left: `${x - W / 2}px`, top: `${y - H / 2}px`, width: `${W}px`, height: `${H}px`, fontSize: `${size}px` });
-    if (tier >= 1) j.el('fx-brush', { transform: 'rotate(-5deg)' }, box, brush(['', '#5a3410', '#7c2a12', '#7c1430', '#3a1d5c'][tier], 11));
+    if (tier >= 1) j.el('fx-brush', null, box, brush(['', '#5a3410', '#7c2a12', '#7c1430', '#3a1d5c'][tier], 11));
     const r = j.el('fx-combo-in', null, box);
     const lab = j.el('fx-combo-lab', null, r); lab.textContent = '手感';
     const nn = j.el('fx-combo-n', null, r); nn.textContent = `×${n}`; nn.dataset.t = `×${n}`;
@@ -877,7 +880,8 @@ export function combo(n, el) {
 /** 星星依序砸下；els 只傳「有拿到」的星。 */
 export function starReveal(els) {
   return run(4000, (j) => Promise.all(list(els).map((e, i) => {
-    j.at(i * 300 + 175, () => { const p = pose(e); spray('star', p.x, p.y, 10 + i * 5, 0.9 + i * 0.2); spray('spark', p.x, p.y, 14, 0.9); ring(j, p.x, p.y, p.w * 2.6, '#ffb84d', 320); shake(0.8 + i * 0.6); });
+    const p = pose(e); // 動畫開始前量，才是落點
+    j.at(i * 300 + 175, () => { spray('star', p.x, p.y, 8 + i * 4, 1.2 + i * 0.25, p.w * 0.6); spray('spark', p.x, p.y, 14, 1.1, p.w * 0.5); ring(j, p.x, p.y, p.w * 2.6, '#ffb84d', 320); shake(0.8 + i * 0.6); });
     return j.anim(e, [
       { transform: 'translate(0px,-40px) scale(3.2) rotate(-70deg)', opacity: 0 }, { transform: 'scale(.82) rotate(8deg)', opacity: 1, offset: 0.45 },
       { transform: 'scale(1.18) rotate(-4deg)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 },
@@ -928,7 +932,7 @@ export function speech(seatEl, text) {
     await j.anim(b, [{ transform: 'scale(.2) rotate(-5deg)', opacity: 0 }, { transform: 'scale(1.08) rotate(1deg)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 190, easing: 'ease-out' });
     await j.wait(1750 + Math.min(700, Math.max(0, [...String(text)].length - 12) * 45));
     await j.anim(b, [{ transform: 'none', opacity: 1 }, { transform: 'translate(0px,-6px) scale(.96)', opacity: 0 }], { duration: 220 });
-  }, null, [seatEl instanceof Element ? seatEl : cv, 'speech']);
+  }, null, [elOf(seatEl) || cv, 'speech']);
 }
 
 /* ───────── 橫幅 ───────── */
@@ -957,7 +961,7 @@ export function banner(text, kind = 'clear') {
       bars.forEach((b, i) => { layer.insertBefore(b, box); j.anim(b, [{ transform: `translate(0px,${i ? 100 : -100}%)`, opacity: 1 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: EASE_OUT }); });
       const r = back(rays('#ff4f5e', 40, 0.36));
       j.anim(r, [{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.55, offset: 0.2 }, { transform: 'scale(1.12) rotate(4deg)', opacity: 0.35 }], { duration: 1700, delay: 160, easing: 'ease-out' });
-      ['a', 'b'].forEach((c, i) => { const s = j.el(`fx-slash ${c}`, null, box); j.anim(s, [{ transform: `rotate(-6deg) translate(${i ? 110 : -110}%,0px)`, opacity: 1 }, { transform: 'rotate(-6deg) translate(0%,0px)', opacity: 1 }], { duration: 220, delay: 60 + i * 60, easing: EASE_OUT }); });
+      ['a', 'b'].forEach((c, i) => { const s = j.el(`fx-slash ${c}`, null, box); j.anim(s, [{ transform: `translate(${i ? 110 : -110}%,0px)`, opacity: 1 }, { transform: 'translate(0%,0px)', opacity: 1 }], { duration: 220, delay: 60 + i * 60, easing: EASE_OUT }); });
       const g = row('tilt'), se = subEl();
       g.forEach((e, i) => { j.at(260 + i * 110 + 156, () => { shake(i === g.length - 1 ? 2.6 : 1.2); spray('spark', v.w / 2 + (i - (g.length - 1) / 2) * size, cy, 18, 1); if (i === g.length - 1) spray('smoke', v.w / 2, cy + size * 0.5, 12, 2.2); }); slam(e, 260 + i * 110); });
       if (se) j.anim(se, [{ transform: 'translate(-60px,0px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: 340 + g.length * 110, easing: EASE_OUT });
@@ -973,7 +977,7 @@ export function banner(text, kind = 'clear') {
       j.at(240, () => { confetti(); shake(1); });
       hold = 1450;
     } else if (k === 'level') { // 徽章光環升起＋箭羽往上衝
-      const bd = back(`<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="#1f2440" stroke="${INK}" stroke-width="7"/><circle cx="100" cy="100" r="76" fill="none" stroke="#35c9b8" stroke-width="5"/><circle cx="100" cy="100" r="66" fill="none" stroke="#fff3dc" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/><path d="M100 36L122 60H109V82H91V60H78Z" fill="#ffb84d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/></svg>`, M * 0.66, cy - size * 0.35);
+      const bd = back(`<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="#1f2440" stroke="${INK}" stroke-width="7"/><circle cx="100" cy="100" r="76" fill="none" stroke="#35c9b8" stroke-width="5"/><circle cx="100" cy="100" r="66" fill="none" stroke="#fff3dc" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/><g stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M100 86L142 124V146L100 110L58 146V124Z" fill="#35c9b8"/><path d="M100 34L146 78H120V106H80V78H54Z" fill="#ffb84d"/><path d="M100 46L124 70H112L100 58Z" fill="#fff3dc" stroke="none"/></g></svg>`, M * 0.66, cy - size * 0.35);
       const r = back(rays('#35c9b8', 26, 0.3), M * 1.5, cy - size * 0.35); layer.insertBefore(r, bd);
       j.anim(r, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.7, offset: 0.3 }, { transform: 'scale(1.08) rotate(24deg)', opacity: 0.4 }], { duration: 1800, delay: 160, easing: 'ease-out' });
       j.anim(bd, [{ transform: 'translate(0px,160px) scale(.3) rotate(-150deg)', opacity: 0 }, { transform: 'translate(0px,-16px) scale(1.1) rotate(8deg)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
@@ -988,7 +992,7 @@ export function banner(text, kind = 'clear') {
       const g = row('tilt'), se = subEl(), fl = j.el('fx-flash');
       j.anim(fl, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
       j.anim(r, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
-      j.anim(bl, [{ transform: 'rotate(-5deg) scale(0,.8)', opacity: 1 }, { transform: 'rotate(-5deg) scale(1.05,1)', opacity: 1, offset: 0.8 }, { transform: 'rotate(-5deg) scale(1)', opacity: 1 }], { duration: 260, easing: EASE_OUT });
+      j.anim(bl, [{ transform: 'scale(0,.8)', opacity: 1 }, { transform: 'scale(1.05,1)', opacity: 1, offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: EASE_OUT });
       const gap = Math.min(150, 420 / g.length);
       g.forEach((e, i) => { slam(e, 200 + i * gap, 3.6); j.at(200 + i * gap + 150, () => { shake(1.5); spray('spark', v.w / 2 + (i - (g.length - 1) / 2) * size, cy, 22, 1.2); }); });
       if (se) j.anim(se, [{ transform: 'scale(1.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: 420 + g.length * gap, easing: EASE_IN });
@@ -1016,25 +1020,27 @@ const ambients = new WeakMap();
 const AMB = {
   yard: { n: 34, make: (w, h, f) => ({ x: rnd(w), y: rnd(h), vx: rnd(-5, 7), vy: rnd(-7, 3), s: rnd(3, 9), a: rnd(0.25, 0.8), tw: rnd(0.5, 1.4), img: glow('#ffb84d'), add: 1 }),
     bg(g, w, h, t) { const a = 0.13 + Math.sin(t * 0.7) * 0.02, k = g.createLinearGradient(w * 0.16, 0, w * 0.7, h * 0.72); k.addColorStop(0, `rgba(255,205,120,${a * 1.6})`); k.addColorStop(1, 'rgba(255,184,77,0)'); g.fillStyle = k; g.beginPath(); g.moveTo(w * 0.08, 0); g.lineTo(w * 0.34, 0); g.lineTo(w * 1.02, h * 0.78); g.lineTo(w * 0.36, h * 0.78); g.fill(); } },
-  market: { n: 17, make: (w, h, f) => ({ x: rnd(w), y: f ? rnd(h) : h * 1.08, vx: rnd(-8, 8), vy: -rnd(18, 42), s: rnd(90, 220), grow: 16, a: rnd(0.1, 0.22), top: rnd(0.1, 0.5), img: puff('#dff3f0'), vr: rnd(-0.12, 0.12) }),
+  market: { n: 17, make: (w, h, f) => ({ x: rnd(w), y: f ? rnd(h) : h * 1.08, vx: rnd(-8, 8), vy: -rnd(18, 42), s: rnd(90, 220), grow: 16, a: rnd(0.12, 0.25), top: rnd(0.1, 0.5), img: puff('#dff3f0'), vr: rnd(-0.12, 0.12) }),
     n2: 8, make2: (w, h) => ({ x: rnd(w), y: rnd(h * 0.4), vy: rnd(3, 9), s: rnd(10, 26), a: 0.3, tw: rnd(0.3, 0.9), img: bokeh('#ffb84d'), add: 1 }) },
   temple: { n: 14, make: (w, h) => ({ x: rnd(w), y: h * rnd(0.55, 1), vx: rnd(-6, 10), vy: -rnd(16, 44), s: rnd(3, 7), a: rnd(0.5, 1), tw: rnd(2, 4), top: 0.15, img: glow('#ff8a3d'), add: 1 }),
     bg(g, w, h, t) { // 三縷香煙：層疊的正弦曲線，越高越散
-      g.lineCap = 'round';
+      const k0 = g.createLinearGradient(0, h * 0.12, 0, h * 0.9);
+      k0.addColorStop(0, 'rgba(236,224,214,0)'); k0.addColorStop(0.35, 'rgba(236,224,214,.055)'); k0.addColorStop(0.85, 'rgba(236,224,214,.07)'); k0.addColorStop(1, 'rgba(236,224,214,0)');
+      g.strokeStyle = k0; g.lineJoin = 'round';
       for (let s = 0; s < 3; s++) for (let q = 0; q < 5; q++) {
         g.beginPath();
         for (let i = 0; i <= 22; i++) {
           const k = i / 22, amp = k * k * w * (0.09 + q * 0.026), y = h * (0.9 - k * 0.78), x = w * (0.2 + s * 0.3) + Math.sin(k * 5.2 - t * 0.8 + s * 2 + q * 0.42) * amp + Math.sin(k * 11 - t * 1.3 + q) * amp * 0.25;
           i ? g.lineTo(x, y) : g.moveTo(x, y);
         }
-        g.strokeStyle = 'rgba(236,224,214,.05)'; g.lineWidth = 3 + q * 5; g.stroke();
+        g.lineWidth = 2 + q * 4.5; g.stroke();
       }
     } },
   train: { n: 22, make: (w, h, f) => { const z = rnd(0.35, 1); return { x: f ? rnd(w) : w * 1.3, y: h * rnd(0.04, 0.5), vx: -z * w * 1.7, len: z * w * 0.42, s: 1.4 + z * 3.4, a: 0.12 + z * 0.4, col: pick(['#ffb84d', '#35c9b8', '#fff3dc', '#ff4f5e', '#8fd3ff']) }; } },
   tower: { n: 46, make: (w, h, f) => ({ x: rnd(w), y: f ? rnd(h) : h * 1.03, vx: rnd(-6, 6), vy: -rnd(9, 30), s: rnd(4, 12), a: rnd(0.4, 1), tw: rnd(1.4, 3.6), img: glow('#ffc95c'), add: 1 }),
     n2: 7, make2: (w, h) => ({ x: rnd(w), y: h * rnd(0.05, 0.45), vx: rnd(-3, 3), s: rnd(24, 60), a: 0.2, tw: rnd(0.2, 0.6), img: bokeh(pick(['#c58bff', '#ffb84d'])), add: 1 }) },
   title: { n: 24, make: (w, h, f) => ({ x: rnd(w), y: f ? rnd(h) : h * 1.03, vx: rnd(-5, 5), vy: -rnd(8, 26), s: rnd(4, 10), a: rnd(0.4, 0.9), tw: rnd(1, 2.6), img: glow('#ffb84d'), add: 1 }),
-    n2: 13, make2: (w, h) => ({ x: rnd(w), y: rnd(h * 0.75), vx: rnd(-7, 7), vy: rnd(-4, 4), s: rnd(26, 84), a: 0.26, tw: rnd(0.2, 0.7), img: bokeh(pick(['#ff4f5e', '#35c9b8', '#ffb84d'])), add: 1 }) },
+    n2: 13, make2: (w, h) => ({ x: rnd(w), y: rnd(h * 0.75), vx: rnd(-7, 7), vy: rnd(-4, 4), s: rnd(26, 84), a: 0.42, tw: rnd(0.2, 0.7), img: bokeh(pick(['#ff4f5e', '#35c9b8', '#ffb84d'])), add: 1 }) },
 };
 /** 在指定 canvas 播放場景粒子；venueId 為 null 則停止。不受 speed/skip 影響。 */
 export function ambient(venueId, canvas) {

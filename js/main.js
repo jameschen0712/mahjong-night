@@ -1,0 +1,36 @@
+// 進入點：載入存檔 → 掛牌面 sprite → 進標題（或網址 #畫面名）。window.__mj 為自動測試鉤子。
+import { boot, go, current, errors, report, toast } from './ui/app.js';
+import * as store from './store.js';
+import { mountSprite } from './art/tiles-art.js';
+import * as fx from './fx.js';
+
+export const VERSION = '1.0.0';
+// 牌桌掛載時會把自己的控制器放進 hook.table：{state(), legal(), act(a), autoplay(on), speed(x)}
+export const hook = { table: null };
+window.__mj = {
+  version: VERSION, errors, hook,
+  screen: () => current(),
+  go: (name, params) => go(name, params),
+  state: () => hook.table?.state() ?? null,
+  legal: () => hook.table?.legal() ?? [],
+  act: a => hook.table?.act(a) ?? false,
+  autoplay: on => { hook.auto = !!on; hook.table?.autoplay(!!on); return !!on; },
+  speed: x => { hook.speed = x; hook.table?.speed(x); return x; },
+  fxStats: () => fx.stats(),
+};
+
+function applyPrefs() {
+  const s = store.data().settings;
+  fx.reduced(s.reduced ? true : undefined);
+  document.documentElement.classList.toggle('reduced', !!s.reduced);
+}
+async function init() {
+  boot(); applyPrefs(); mountSprite();
+  document.documentElement.dataset.debug = new URLSearchParams(location.search).get('debug') || '';
+  await store.open();
+  navigator.storage?.persist?.().catch(() => {});
+  const want = location.hash.slice(1);
+  await go(want && want !== 'title' ? want : 'title');
+  if (!current()) { toast('首頁還沒準備好，先開一桌'); await go('table', { mode: 'free' }); }
+}
+init().catch(e => { report(e); toast('啟動時出了點狀況，請重新整理'); });

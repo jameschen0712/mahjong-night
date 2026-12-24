@@ -16,12 +16,12 @@ export const MUSIC_IDS = Object.keys(SONGS);
 const seq = (inst, notes, g, step, t0 = 0, len = 0.5) => notes.map((m, i) => [inst, m, g, t0 + i * step, len]);
 const any = (r, n, k) => n + Math.floor(r() * k);
 const SFX = {
-  shuffle: r => [['wash', r() * 2 - 1, 0.62, 0]],
+  shuffle: r => [['wash', r() * 2 - 1, 0.75, 0]],
   build: r => Array.from({ length: 9 }, (_, i) => [any(r, 'c', 6), -3 + r() * 1.5, 0.24 + (i === 8 ? 0.2 : r() * 0.06), i * 0.052 + r() * 0.004, 0, (i - 4) * 0.1]).concat([['h0', 7, 0.16, 0.42]]),
   dice: r => [['dice', r() * 2 - 1, 0.5, 0]],
   draw: r => [[any(r, 'rub', 3), r() * 2 - 1, 0.3, 0]],
-  discard: r => [[any(r, 'd', 5), r() * 2.4 - 1.2, 0.8, 0]],
-  sort: r => [0, 1, 2, 3].map(i => [any(r, 'c', 6), -2 + r() * 3, 0.15 + r() * 0.08, i * 0.045 + r() * 0.01, 0, (i - 1.5) * 0.15]),
+  discard: r => [[any(r, 'd', 5), r() * 2.4 - 1.2, 1.15, 0]],
+  sort: r => [0, 1, 2, 3].map(i => [any(r, 'c', 6), -2 + r() * 3, 0.24 + r() * 0.1, i * 0.045 + r() * 0.01, 0, (i - 1.5) * 0.15]),
   chi: (r, k) => [[any(r, 'c', 6), -2, 0.35, 0], [any(r, 'd', 5), 0, 0.72, 0.075], [any(r, 'c', 6), 0, 0.28, 0.12], ...seq('mar', [k + 67, k + 74], 0.26, 0.07, 0.08)],
   pong: (r, k) => [[any(r, 'd', 5), -1, 0.62, 0], [any(r, 'h', 2), 1, 0.72, 0.085], [any(r, 'c', 6), 0, 0.3, 0.13], ...seq('mar', [k + 60, k + 67, k + 72], 0.28, 0.05, 0.085), ['tom', 0, 0.3, 0.085]],
   kong: (r, k) => [[any(r, 'd', 5), -2, 0.55, 0], [any(r, 'd', 5), -1, 0.6, 0.075], ['h0', -1, 0.82, 0.16], ['taiko', 0, 0.5, 0.16], ['xluo', 0, 0.12, 0.17], ...seq('stac', [k + 48, k + 55, k + 60, k + 67], 0.17, 0, 0.165)],
@@ -30,21 +30,21 @@ const SFX = {
   tsumo: (r, k) => [['rise', 0, 0.22, 0], ['h0', -2, 0.88, 0.5], ['taiko', -2, 0.6, 0.5], ['gong', -1, 0.36, 0.5], ['crash', 0, 0.16, 0.5], ...seq('stac', [36, 48, 55, 60, 64, 67].map(x => x + k), 0.17, 0, 0.5), ...seq('zheng', [55, 60, 62, 64, 67, 69, 72, 74, 76, 79, 84].map(x => x + k), 0.23, 0.045, 0.56), ...seq('strs', [55, 60, 64, 67, 72, 76].map(x => x + k), 0.1, 0, 1.05, 1.3), ...seq('bell', [84, 88, 91].map(x => x + k), 0.17, 0.09, 1.08), ['taiko', 0, 0.42, 0.85], ['taiko', 0, 0.5, 1.03], ['xluo', 1, 0.17, 1.05]],
   lose: (r, k) => [['h1', -4, 0.4, 0], ...seq('ep', [67, 63, 60].map(x => x + k), 0.26, 0.19, 0.06, 0.6), ...seq('ep', [48, 55].map(x => x + k), 0.22, 0, 0.63, 1)],
   exhaust: (r, k) => [['gong', -3, 0.2, 0], ...seq('ep', [67, 62, 60, 55].map(x => x + k), 0.2, 0.17, 0.05, 0.6)],
-  turn: (r, k) => seq('mar', [k + 67, k + 72], 0.24, 0.085),
+  turn: (r, k) => seq('mar', [k + 67, k + 72], 0.32, 0.085),
   good: (r, k) => seq('bell', [k + 72, k + 79], 0.24, 0.075),
   // pitch＝連擊數（0,1,2…），沿大調五聲音階往上爬
-  combo: (r, k, p) => { const n = Math.min(14, Math.max(0, Math.round(p))); return [['mar', k + 67 + penta(n), 0.32, 0], ['bell', k + 67 + penta(n + 2), 0.2 + n * 0.006, 0.055], ...(n >= 4 ? [['bell', k + 67 + penta(n + 4), 0.13, 0.11]] : [])]; },
+  combo: (r, k, p) => { const n = Math.min(14, Math.max(0, Math.round(p))); return [['mar', k + 67 + penta(n), 0.42, 0], ['bell', k + 67 + penta(n + 2), 0.27 + n * 0.006, 0.055], ...(n >= 4 ? [['bell', k + 67 + penta(n + 4), 0.13, 0.11]] : [])]; },
   bad: (r, k) => [['h1', -3, 0.16, 0], ...seq('ep', [k + 55, k + 54], 0.26, 0.12, 0, 0.3)],
   star: (r, k) => [...seq('bell', [79, 84, 88].map(x => x + k), 0.24, 0.055), ['xluo', 7, 0.04, 0.02]],
   level: (r, k) => [...seq('bell', [67, 72, 76, 79, 84].map(x => x + k), 0.23, 0.08), ...seq('ep', [60, 64, 67].map(x => x + k), 0.17, 0, 0.32, 0.9), ['taiko', 2, 0.25, 0.32]],
   unlock: (r, k) => [['c1', -4, 0.3, 0], ['c3', 0, 0.32, 0.09], ...seq('bell', [72, 79, 83, 86].map(x => x + k), 0.2, 0.07, 0.16), ...seq('vib', [60, 67].map(x => x + k), 0.2, 0, 0.2)],
-  tap: r => [['ui', r() * 0.6 - 0.3, 0.2, 0]],
-  open: () => [['swish', 0, 0.12, 0], ['ui', -3, 0.15, 0.03], ['ui', 2, 0.15, 0.085]],
-  close: () => [['swish', -4, 0.1, 0], ['ui', 2, 0.14, 0.02], ['ui', -3, 0.14, 0.075]],
-  tick: () => [['tick', 0, 0.2, 0]],
+  tap: r => [['ui', r() * 0.6 - 0.3, 0.3, 0]],
+  open: () => [['swish', 0, 0.14, 0], ['ui', -3, 0.24, 0.03], ['ui', 2, 0.24, 0.085]],
+  close: () => [['swish', -4, 0.12, 0], ['ui', 2, 0.22, 0.02], ['ui', -3, 0.22, 0.075]],
+  tick: () => [['tick', 0, 0.32, 0]],
   timeup: (r, k) => [...seq('mar', [k + 72, k + 72, k + 65], 0.32, 0.13), ['taiko', 0, 0.35, 0.26]],
   heartbeat: () => [['hb', 0, 0.62, 0]],
-  boss: (r, k) => [['taiko', -3, 0.7, 0], ['gong', -4, 0.42, 0], ['taiko', -3, 0.5, 0.42], ['taiko', -3, 0.72, 0.6], ['h0', -4, 0.5, 0.6], ...seq('stac', [36, 43, 48, 51, 55].map(x => x + k), 0.19, 0, 0.6), ...seq('strs', [48, 51, 55, 60].map(x => x + k), 0.09, 0, 0.62, 1.1), ['bo', -3, 0.14, 0.6]],
+  boss: (r, k) => [['taiko', -3, 0.7, 0], ['gong', -4, 0.42, 0], ['taiko', -3, 0.5, 0.42], ['taiko', -3, 0.72, 0.6], ['h0', -4, 0.5, 0.6], ...seq('stac', [36, 43, 48, 51, 55, 60].map(x => x + k), 0.24, 0, 0.6), ...seq('strs', [48, 51, 55, 60].map(x => x + k), 0.09, 0, 0.62, 1.1), ['bo', -3, 0.14, 0.6]],
   reveal: r => [...Array.from({ length: 7 }, (_, i) => [any(r, 'c', 6), -1 + r(), 0.22, i * 0.032, 0, (i - 3) * 0.14]), [any(r, 'd', 5), -1, 0.62, 0.24]],
   tenpai: (r, k) => [['fish', 0, 0.32, 0], ...seq('zheng', [k + 67, k + 74, k + 79], 0.28, 0.06, 0.03), ['strs', k + 67, 0.07, 0.15, 0.55], ['strs', k + 74, 0.07, 0.15, 0.55]],
   coin: r => [0, 1, 2].map(i => ['bell', 93 + [0, 4, 7][i] + r() * 0.3, 0.13 + i * 0.02, i * 0.05 + r() * 0.01]).concat([[any(r, 'c', 6), 4, 0.16, 0]]),
@@ -56,7 +56,7 @@ const WET = { ron: 0.35, tsumo: 0.4, boss: 0.4, flower: 0.35, star: 0.35, level:
 export function createAudio({ context = null, seed = 20240, offline = false } = {}) {
   let ctx = context, G = null, dead = false, unlocked = !!context, timer = null, baking = null;
   let held = false, resumedAt = -1e9, lastSeen = { t: -1, at: 0 };
-  const vol = { music: 1, sfx: 1 }, bank = new Map(), R = rng(seed), lastSfx = {}, voices = { m: new Set(), s: new Set() };
+  const vol = { music: 0.75, sfx: 1 }, bank = new Map(), R = rng(seed), lastSfx = {}, voices = { m: new Set(), s: new Set() };
   let song = null, want = null, tens = 0;
   const wall = () => (globalThis.performance ? performance.now() : Date.now());
   const safe = f => (...a) => { try { return f(...a); } catch (e) { if (globalThis.__AUDIO_DEBUG) throw e; } };
@@ -73,8 +73,8 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
       const shaper = ctx.createWaveShaper(), N = 2049, c = new Float32Array(N);
       for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.26 * Math.tanh((a - 0.6) / 0.26)); }
       shaper.curve = c; shaper.connect(ctx.destination);
-      const post = gain(0.72, shaper), comp = ctx.createDynamicsCompressor(); // 抵銷壓縮器內建補償增益
-      comp.threshold.value = -7; comp.knee.value = 5; comp.ratio.value = 14; comp.attack.value = 0.002; comp.release.value = 0.14; comp.connect(post);
+      const post = gain(0.8, shaper), comp = ctx.createDynamicsCompressor(); // 抵銷壓縮器內建補償增益
+      comp.threshold.value = -4; comp.knee.value = 3; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.14; comp.connect(post);
       const master = gain(1, comp), duck = gain(1, master), mus = gain(curve(vol.music), duck), sfxG = gain(curve(vol.sfx), master);
       const reverb = to => { // 1.4 秒小房間
         const n = ctx.sampleRate * 1.4 | 0, b = ctx.createBuffer(2, n, ctx.sampleRate), r = rng(77);
@@ -129,12 +129,19 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
   }
 
   /* ---------- 音效 ---------- */
+  const keyShift = () => { const t = song ? song.c.tonic : 0; return t > 6 ? t - 12 : t; };
+  // 目前調性下所有音效會用到的取樣（連擊最高到 14 級），先算好才不會在胡牌瞬間卡頓
+  function sfxKeys() {
+    const S = new Set(SFX_KEYS), r = rng(1), k = keyShift();
+    for (const n in SFX) for (let p = 0; p < (n === 'combo' ? 15 : 1); p++) for (const x of SFX[n](r, k, p)) S.add(keyOf(x[0], x[1]));
+    return S;
+  }
   function sfx(name, o = {}) {
-    const f = SFX[name]; if (!f || vol.sfx <= 0 || !init()) return;
+    const f = SFX[name]; if (!f || vol.sfx <= 0 || !unlocked || !init()) return;
     if (!live() && !(unlocked && wall() - resumedAt < 400)) return; // 未啟動時丟棄，不要累積到之後一起爆出來
     const now = o.at ?? ctx.currentTime + 0.004;
     if (now - (lastSfx[name] ?? -1) < 0.022) return; lastSfx[name] = now;
-    const tn = song ? song.c.tonic : 0, k = tn > 6 ? tn - 12 : tn, p = clamp(o.pitch ?? 0, -24, 24), sh = name === 'combo' ? 0 : p;
+    const k = keyShift(), p = clamp(o.pitch ?? 0, -24, 24), sh = name === 'combo' ? 0 : p;
     const g = gain(clamp(o.gain ?? 1, 0, 2), null), pn = panner(o.pan ?? 0, G.sfxG); g.connect(pn);
     const w = gain(WET[name] || 0.03, G.wetS); pn.connect(w);
     let end = now; const subs = {};
@@ -203,18 +210,17 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
     if (song && song.id === want) return;
     if (song) { dropSong(song, 0.9); song = null; }
     baking = null; const id = want; if (!id || vol.music <= 0) return kick();
-    const S = song = makeSong(id), keep = new Set([...S.c.keys, ...SFX_KEYS]);
-    for (const k of bank.keys()) if (!keep.has(k) && bank.size > 110) bank.delete(k);
+    const S = song = makeSong(id), keep = new Set([...S.c.keys, ...sfxKeys()]);
+    for (const k of [...bank.keys()]) if (!keep.has(k)) bank.delete(k);
     prepare(S.c.keys, () => { if (song !== S) return; S.started = true; S.beatT = offline ? 0.05 : ctx.currentTime + 0.12; if (offline) return; kick(); warm(); });
   }
-  let warmed = false;
-  function warm() { if (warmed || offline) return; warmed = true; prepare(SFX_KEYS, () => {}); }
+  function warm() { if (!offline && live() && !(song && !song.started)) prepare([...sfxKeys()], () => {}); }
 
   /* ---------- 對外介面 ---------- */
   function resumeCtx() {
     if (offline || held || !G) return;
     if (ctx.state !== 'running') { resumedAt = wall(); const p = ctx.resume(); if (p && p.then) p.then(safe(() => { startWanted(); kick(); warm(); }), () => {}); }
-    else { startWanted(); kick(); if (!want) warm(); }
+    else { startWanted(); kick(); warm(); }
   }
   function unlock() {
     if (dead) return;
@@ -254,11 +260,11 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
   }
   // 測試與離線渲染用
   api._pump = until => pump(until);
-  api._stats = () => ({ state: ctx && ctx.state, music: voices.m.size, sfx: voices.s.size, bank: bank.size, song: song && song.id, step: song && song.step, timer: !!timer, dead });
+  api._stats = () => ({ state: ctx && ctx.state, music: voices.m.size, sfx: voices.s.size, bank: bank.size, mb: +([...bank.values()].reduce((n, b) => n + b.ab.length * 4, 0) / 1048576).toFixed(1), song: song && song.id, step: song && song.step, timer: !!timer, dead });
   return api;
 }
 // 各曲響度校正（由 tools/audio_check.py 量測後填入）
-const TRIM = { title: 1, yard: 1, market: 1, temple: 1, train: 1, tower: 1, boss: 1, drill: 1 };
+const TRIM = { title: 0.75, yard: 0.91, market: 1.08, temple: 1.15, train: 0.98, tower: 0.84, boss: 0.94, drill: 1.05 };
 
 const main = createAudio();
 export const { unlock, sfx, music, tension, setVolumes, suspend, resume, _stats } = main;

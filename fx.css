@@ -23,19 +23,19 @@
 
 /* ── 書法字 ── */
 .fx-call { position: absolute; z-index: 5; }
-.fx-brush { position: absolute; inset: 4% 0; will-change: transform, opacity; }
+.fx-brush { position: absolute; inset: 4% 0; rotate: -6deg; will-change: transform, opacity; }
 .fx-brush.wide { inset: -4% 1%; }
 .fx-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .fx-glyph { position: relative; flex: none; width: 1em; height: 1.2em; line-height: 1.2em; text-align: center; font-family: var(--fx-brush); font-weight: 900; will-change: transform, opacity; --c1: #fff; --c2: #fff3dc; --c3: #ffb84d; }
 .fx-glyph::before, .fx-glyph span { position: absolute; inset: 0; transform: translateY(var(--sink)) rotate(var(--tilt)) skewX(-5deg); }
-.fx-glyph::before { content: attr(data-t); color: #1a1420; -webkit-text-stroke: .15em #1a1420; text-shadow: .05em .08em 0 #1a1420; }
+.fx-glyph::before { content: attr(data-t); color: #1a1420; -webkit-text-stroke: .13em #1a1420; text-shadow: .05em .08em 0 #1a1420; }
 .fx-glyph span {
   color: transparent; background: linear-gradient(172deg, var(--c1) 22%, var(--c2) 48%, var(--c3) 78%); -webkit-background-clip: text; background-clip: text;
   -webkit-text-stroke: .025em var(--c2);
   /* 飛白：順筆勢的乾筆刷痕 */
   -webkit-mask: var(--fx-dry) 0 0 / 100% 100%; mask: var(--fx-dry) 0 0 / 100% 100%;
 }
-:root { --fx-dry: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='100' height='120' fill='%23fff'/%3E%3Cg stroke='%23000' fill='none' stroke-linecap='round'%3E%3Cpath d='M58 36L104 25' stroke-width='1.1'/%3E%3Cpath d='M66 41L104 32' stroke-width='.7'/%3E%3Cpath d='M-4 78L30 70' stroke-width='.9'/%3E%3Cpath d='M52 90L104 77' stroke-width='1.3'/%3E%3Cpath d='M60 96L104 86' stroke-width='.8'/%3E%3Cpath d='M72 101L104 94' stroke-width='1.2'/%3E%3Cpath d='M-4 104L26 97' stroke-width='.8'/%3E%3Cpath d='M40 62L70 55' stroke-width='.6'/%3E%3C/g%3E%3C/mask%3E%3C/defs%3E%3Crect width='100' height='120' mask='url(%23m)'/%3E%3C/svg%3E"); }
+:root { --fx-dry: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='100' height='120' fill='%23fff'/%3E%3Cg fill='%23000'%3E%3Cpath d='M104 24L56 37L104 27.5Z'/%3E%3Cpath d='M104 32L72 40L104 34Z'/%3E%3Cpath d='M-4 72L22 68L-4 74.5Z'/%3E%3Cpath d='M104 80L50 93L104 83.5Z'/%3E%3Cpath d='M104 88L64 96L104 90.5Z'/%3E%3Cpath d='M104 96L78 102L104 98.5Z'/%3E%3Cpath d='M-4 100L20 96L-4 102.5Z'/%3E%3C/g%3E%3C/mask%3E%3C/defs%3E%3Crect width='100' height='120' mask='url(%23m)'/%3E%3C/svg%3E"); }
 .fx-call.chi .fx-glyph { --c2: #d8fff6; --c3: #35c9b8; }
 .fx-call.kong .fx-glyph { --c2: #ffe0d0; --c3: #ff4f5e; }
 .fx-call.flower .fx-glyph { --c2: #ffe6ea; --c3: #ff8fa5; }
@@ -54,10 +54,10 @@
 .fx-sub { position: absolute; left: 50%; top: 100%; width: 90vw; margin-left: -45vw; text-align: center; font: 800 18px/1.4 var(--fx-sans); letter-spacing: .16em; color: #fff3dc; text-shadow: 0 2px 0 #1a1420, 2px 0 0 #1a1420, -2px 0 0 #1a1420, 0 -2px 0 #1a1420, 0 4px 8px rgba(0, 0, 0, .6); }
 .fx-banner.level .fx-sub { top: 150%; }
 .fx-banner.boss .fx-sub { top: 112%; rotate: -6deg; }
-.fx-bar { position: absolute; left: 0; right: 0; height: 15%; background: #0b0a14; z-index: 4; }
+.fx-bar { position: absolute; left: 0; right: 0; height: 15%; background: #0b0a14; z-index: 5; }
 .fx-bar::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: #ff4f5e; bottom: 0; }
 .fx-bar + .fx-bar::after { bottom: auto; top: 0; }
-.fx-slash { position: absolute; left: -12%; right: -12%; }
+.fx-slash { position: absolute; left: -12%; right: -12%; rotate: -6deg; }
 .fx-slash.a { inset-block: 8% 6%; background: linear-gradient(90deg, #5c0f26, #a01030 55%, #5c0f26); border-block: 4px solid #1a1420; }
 .fx-slash.b { inset-block: 16% 14%; border-block: 2px solid #ffb84d; }
 .fx-ribbon { position: absolute; left: 3%; right: 3%; top: 0; bottom: 0; }
@@ -68,7 +68,7 @@
 .fx-tai-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; padding: 4px 4px 4px 10px; border-left: 4px solid #ff4f5e; border-bottom: 1px solid rgba(255, 243, 220, .16); font-size: 16px; font-weight: 700; }
 .fx-tai-row b { flex: none; font-size: 20px; color: #ffb84d; font-variant-numeric: tabular-nums; }
 .fx-tai i { font-style: normal; font-size: 12px; margin-left: 2px; opacity: .85; }
-.fx-tai-total { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; padding-top: 4px; font-weight: 800; }
+.fx-tai-total { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; padding-top: 4px; font-weight: 800; }
 .fx-tai-total strong { display: inline-block; min-width: 1.2em; text-align: center; font: 900 44px/1 var(--fx-brush); color: #ffd65c; text-shadow: 0 3px 0 #a01030, 0 5px 0 #1a1420; font-variant-numeric: tabular-nums; }
 .fx-pts { position: absolute; z-index: 6; width: 180px; text-align: center; font: 900 26px/40px var(--fx-sans); font-variant-numeric: tabular-nums; }
 .fx-pts::before, .fx-combo-n::before { content: attr(data-t); position: absolute; inset: 0; z-index: -1; color: #1a1420; -webkit-text-stroke: 7px #1a1420; }

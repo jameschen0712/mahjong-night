@@ -12,8 +12,6 @@ export default function tower(a) {
   city += a.g(rr(386, 484, 14, 62, 2, '#ff4f5e', 0) + glow(393, 516, 60, '#ff4f5e', .7) + rr(520, 512, 42, 12, 2, '#35c9b8', 0) + glow(541, 518, 50, '#35c9b8', .7), 'class="neon"');
   // 河與燈影
   city += p('M0 604Q240 590 450 606T900 600V720H0Z', '#241a4c', 0); let rf = '', rg = ''; for (let i = 0; i < 54; i++) { const s = `M${rnd(900).toFixed(0)} ${(612 + rnd(80)).toFixed(0)}h${rnd(8, 34).toFixed(0)}`; i % 3 ? rf += s : rg += s; } city += a.g(l(rf, '#ffb84d', 3, 'opacity=".75"') + l(rg, '#ff6a8a', 3, 'opacity=".7"'), 'class="drift"');
-  // 橋
-  city += l('M560 616H900M600 616q50 -56 100 0q50 -56 100 0q50 -56 100 0', '#ffcf6b', 3.4) + l('M600 616v14M700 616v16M800 616v18', '#ffcf6b', 5);
   // ── 窗框（黃銅） ──
   let fr = ''; for (const x of [172, 450, 728]) fr += `M${x} 70V700`; const f2 = 'M0 168H900M0 688H900';
   let win = l(fr, K, 21) + l(fr, '#b8803a', 12) + l(fr, '#ffd98a', 3, 'transform="translate(-3 0)"') + l(f2, K, 19) + l(f2, '#b8803a', 10) + l(f2, '#ffd98a', 3, 'transform="translate(0 -3)"');
@@ -28,6 +26,7 @@ export default function tower(a) {
 
   // ── 吊燈 ──
   let ch = l('M450 60V126M450 130L330 190M450 130L570 190', K, 7) + l('M450 60V126M450 130L330 190M450 130L570 190', '#ffcf6b', 3) + glow(450, 214, 330, '#ffc56a', .85);
+  ch += l('M314 192Q450 140 586 192', K, 17) + l('M314 192Q450 140 586 192', '#a8682c', 9);
   ch += p('M430 122h40l-8 18h-24Z', two('#ffcf6b', '#a8682c', 0, .55), 3.6) + p('M312 190Q450 238 588 190V214Q450 266 312 214Z', two('#ffd98a', '#b8742c', 90, .55), 4.6) + p('M352 232Q450 262 548 232V252Q450 284 352 252Z', two('#ffd98a', '#b8742c', 90, .55), 4.4);
   let dr = '', dl = ''; for (let i = 0; i < 13; i++) { const k = (i - 6) / 6, x = 450 + k * 132, y = 246 - k * k * 30; dr += `M${x} ${y}q9 16 0 26q-9 -10 0 -26Z`; } for (let i = 0; i < 9; i++) { const k = (i - 4) / 4, x = 450 + k * 92, y = 276 - k * k * 22; dl += `M${x} ${y}q11 22 0 36q-11 -14 0 -36Z`; }
   ch += p(dr + dl, two('#fffbe8', '#ffcf8a', 0, .5), 2.6); for (let i = 0; i < 7; i++) { const k = (i - 3) / 3, x = 450 + k * 112, y = 196 - k * k * 6; ch += p(`M${x - 5} ${y + 14}v-24q5 -8 10 0v24Z`, '#fff3dc', 2.6) + p(`M${x} ${y - 32}q10 14 0 22q-10 -8 0 -22Z`, '#fffbe0', 2.4); } ch = a.g(ch + glow(450, 200, 190, '#fff0b8', .55, 80), 'class="lamp"');

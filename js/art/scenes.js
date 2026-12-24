@@ -3,6 +3,8 @@
 //
 // 建議 CSS：
 //   .scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+//   /* 橫式：預設置中會切到桌面，改露出燈與窗的上段 */
+//   @media (min-aspect-ratio:1/1){.scene:not(.title-art){height:178vw;top:-13vw}}            /* 外層需 overflow:hidden */
 //   .scene .lamp{animation:lamp 5s ease-in-out infinite}
 //   .scene .lamp:nth-of-type(2n){animation-duration:7s;animation-delay:-2s}
 //   .scene .neon,.logo .neon{animation:neon 6s steps(1) infinite}

@@ -159,8 +159,8 @@ const DRUM = {
   ...Object.fromEntries([0, 1, 2, 3, 4].map(i => ['d' + i, R => {
     const d = buf(0.3, HI), v = 0.94 + R() * 0.12;
     modes(d, HI, [[118 * v, 1.0, 0.15], [205 * v, 0.95, 0.12], [342 * v, 0.7, 0.08], [610 * v, 0.55, 0.05], [980 * v, 0.4, 0.032]]);
-    mix(d, biquad(noise(0.05, HI, R, t => Math.exp(-t / 0.007)), HI, 'bp', 1500, 0.6), 1.4);
-    tile(d, R, 0, 1.0, 0); tile(d, R, 0.014 + R() * 0.008, 0.26, 0); // 牌邊落下的第二響
+    mix(d, biquad(noise(0.05, HI, R, t => Math.exp(-t / 0.007)), HI, 'bp', 1900, 0.6), 2);
+    tile(d, R, 0, 1.9, 0); tile(d, R, 0.014 + R() * 0.008, 0.5, 0); // 牌邊落下的第二響
     return finish(d, HI, 1, 0.0003);
   }])),
   // 重拍（碰槓胡）
@@ -172,11 +172,11 @@ const DRUM = {
   }])),
   ...Object.fromEntries([0, 1, 2].map(i => ['rub' + i, R => { // 摸牌：指腹擦過桌布再輕點
     let g = 1; const d = noise(0.17, HI, R, t => { if (R() < 0.02) g = 0.45 + R() * 0.55; return g * Math.sin(Math.PI * Math.min(1, t / 0.12)) ** 1.3; });
-    biquad(d, HI, 'bp', 1700 + i * 250, 0.9); tile(d, R, 0.105, 0.16, 0.05); return finish(d, HI);
+    biquad(biquad(d, HI, 'bp', 1500 + i * 200, 1), HI, 'lp', 4200); tile(d, R, 0.105, 0.16, 0.05); return finish(d, HI);
   }])),
   wash: R => { // 洗牌：近兩百顆牌互撞＋桌布摩擦
     const n = 2.1, d = buf(n + 0.1, HI), env = t => Math.min(1, t / 0.18) * Math.min(1, (n - t) / 0.5) * (0.62 + 0.38 * Math.sin(TAU * 2.1 * t - 0.9));
-    for (let i = 0; i < 190; i++) { const t = R() * (n - 0.08); tile(d, R, t, Math.max(0, env(t)) * (0.15 + R() ** 2 * 0.85), 0.25); }
+    for (let i = 0; i < 280; i++) { const t = R() * (n - 0.08); tile(d, R, t, Math.max(0, env(t)) * (0.25 + R() ** 1.6 * 0.6), 0.25); }
     mix(d, biquad(noise(n, HI, R, t => Math.max(0, env(t))), HI, 'bp', 900, 0.5), 0.3);
     return finish(d, HI);
   },

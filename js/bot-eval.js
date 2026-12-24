@@ -11,10 +11,10 @@ import { Hand, seenOf, handIds } from './hand.js';
 const sig = x => 1 / (1 + Math.exp(-x));
 export const W = {
   // 聽牌機率：常數、面子數、面子數²、打過張數、張數²/10、連續摸打、面子×張數/10
-  ten: [-6.605, 0.406, 0.134, 0.297, -0.012, 0.447, -0.379],
+  ten: [-6.98, 0.654, 0.102, 0.529, -0.138, 0.459, -0.443],
   // 放槍機率（見 tileFeatures）
-  hit: [-3.9, 1.579, 0.836, 0.393, 0.187, -0.515, 1.328, -1.534, 0.267, -0.737, -0.401, -0.241, 0.221, -0.408],
-  haz: 0.13, hazGrow: 0.07,
+  hit: [-2.336, 1.211, 1.019, 0.112, 0.111, -1.366, 1.872, -0.99, 0.154, -1.396, -0.164, -0.411, 0.003, 0.585],
+  haz: 0.2, haz0: 0.013, hazGrow: 0.03, claim: 0.6, ron: 0.8, phi0: 0.25, phi1: 0.075, gclaim: 0.6,
 };
 
 export const BASE_STYLE = { tai: 1, risk: 1, future: 1, meld: 0, noise: 0, plan: 0.9, depth: 2, wide: 3, closed: 0 };
@@ -108,13 +108,17 @@ const TYP = [5, 15, 26, 38, 50, 62, 74, 86, 98];      // 各向聽的一般進�
 export class Planner {
   constructor(tb, style) {
     this.tb = tb; this.st = style;
-    const v = tb.view; this.T = Math.max(0, Math.min(22, Math.ceil(v.left / 4)));
-    this.memo = new Map();
+    const v = tb.view;
+    // Tnow：現在打牌之後還能摸幾次；T：若是在回應別人的牌而選擇「過」，還能摸幾次
+    const d = v.phase === 'claim' && v.last ? (tb.me - v.last.from + 4) % 4 : 4;
+    this.Tnow = Math.min(20, v.left >> 2); this.T = Math.max(this.Tnow, Math.min(21, (v.left + 4 - d) >> 2));
+    this.phi = Float64Array.from({ length: this.T + 1 }, (_, t) => Math.min(1, W.phi0 + W.phi1 * t)); // 越晚大家越小心，吃碰與放槍胡都變少
+    this.memo = [new Map(), new Map(), new Map(), new Map()];   // 依展開深度分開記
     // hz[t]：還剩 t 次摸牌的那一巡，別人先胡（或局終）的機率
     this.hz = new Float64Array(this.T + 1);
     for (let t = 0; t <= this.T; t++) {
       let h = 0; for (const o of tb.opp) h += Math.min(.95, o.pT + W.hazGrow * (this.T - t));
-      this.hz[t] = Math.min(.4, h * W.haz);
+      this.hz[t] = Math.min(.4, W.haz0 + h * W.haz);
     }
     const seat = v.seatWind, me = tb.me, isD = me === v.dealer;
     this.fixed = flowerTai(v.flowers[me], seat); this.hasFlower = v.flowers[me].length > 0;
@@ -136,8 +140,8 @@ export class Planner {
   generic() {
     const T = this.T, G = [];
     for (let s = 0; s < 9; s++) {
-      const a = new Float64Array(T + 1), p = Math.min(.85, TYP[s] / this.tb.U * (s ? 1.75 : 3.6));
-      for (let t = 1; t <= T; t++) { const h = this.hz[t]; a[t] = s ? p * G[s - 1][t - 1] + Math.max(0, 1 - p - h) * a[t - 1] : p + Math.max(0, 1 - p - h) * a[t - 1]; }
+      const a = new Float64Array(T + 1);
+      for (let t = 1; t <= T; t++) { const h = this.hz[t], p = Math.min(.85, TYP[s] / this.tb.U * (1 + this.phi[t] * (s ? W.gclaim : 3 * W.ron))); a[t] = s ? p * G[s - 1][t - 1] + Math.max(0, 1 - p - h) * a[t - 1] : p + Math.max(0, 1 - p - h) * a[t - 1]; }
       G.push(a);
     }
     return G;
@@ -172,43 +176,41 @@ export class Planner {
   // 打完牌後（等摸牌）的價值，回傳以「剩幾次摸牌」為索引的陣列
   value(h, m, depth) {
     const key = h.hash * 8 + h.need;
-    let r = this.memo.get(key); if (r) return r;
+    const memo = this.memo[depth]; const r = memo.get(key); if (r) return r;
     const ks = []; const s = h.improve(ks), T = this.T, a = new Float64Array(T + 1), { left, U } = this.tb;
     if (s === 0) {
-      let win = 0, val = 0, live = 0; for (const k of ks) if (left[k]) live++;
+      let pt = 0, pr = 0, vt = 0, vr = 0;
       for (const k of ks) {
         if (!left[k]) continue;
-        h.add(k); const [vr, vt] = this.price(h.c, m, k, ks.length); h.sub(k);
-        const pt = left[k] / U, pr = 3 * pt * RH[k] * this.ronRate(ks, k);
-        win += pt + pr; val += pt * vt + pr * vr;
+        h.add(k); const [x, y] = this.price(h.c, m, k, ks.length); h.sub(k);
+        const p = left[k] / U, q = 3 * p * RH[k] * W.ron;
+        pt += p; pr += q; vt += p * y; vr += q * x;
       }
-      if (win > .8) { val *= .8 / win; win = .8; }
-      for (let t = 1; t <= T; t++) a[t] = val + Math.max(0, 1 - win - this.hz[t]) * a[t - 1];
+      for (let t = 1; t <= T; t++) {
+        const f = this.phi[t], w = pt + pr * f, c = w > .8 ? .8 / w : 1;
+        a[t] = c * (vt + vr * f) + Math.max(0, 1 - w * c - this.hz[t]) * a[t - 1];
+      }
     } else if (s > 0 && s <= depth) this.step(h, m, ks, a, depth);
     else if (s > 0) this.guess(h, m, ks, s, a);
-    this.memo.set(key, a);
+    memo.set(key, a);
     return a;
   }
-  ronRate() { return .85; }
   // 向聽 1～depth：逐張展開進張
   step(h, m, ks, a, depth) {
-    const { left, U } = this.tb, T = this.T; let tot = 0; const list = [];
+    const { left, U } = this.tb, T = this.T; let tot = 0, totC = 0; const list = [];
     for (const k of ks) {
       const L = left[k]; if (!L) continue;
       const p = L / U;
       h.add(k); const best = this.bestAfter(h, m, depth); h.sub(k);
       // 能不能用吃碰完成：拿掉搭子後少一組，向聽有前進才算
       let pc = 0;
-      const s0 = this.curS; void s0;
-      if (h.c[k] >= 2) pc = 3 * RH[k] * .85; else if (k < 27 && this.canChi(h, k)) pc = RH[k] * .85;
-      let q = p, w = p;
-      if (pc) { q += p * pc; w += p * pc * (m.open ? .97 : .88) * (1 - this.st.closed); }
-      tot += q; list.push(w, best);
+      if (h.c[k] >= 2) pc = 3 * RH[k] * W.claim; else if (k < 27 && this.canChi(h, k)) pc = RH[k] * W.claim;
+      tot += p; totC += p * pc; list.push(p, p * pc * (m.open ? .97 : .88) * (1 - this.st.closed), best);
     }
-    const sc = tot > .85 ? .85 / tot : 1; tot *= sc;
     for (let t = 1; t <= T; t++) {
-      let v = 0; for (let i = 0; i < list.length; i += 2) v += list[i] * list[i + 1][t - 1];
-      a[t] = v * sc + Math.max(0, 1 - tot - this.hz[t]) * a[t - 1];
+      const f = this.phi[t], q = tot + totC * f, sc = q > .85 ? .85 / q : 1;
+      let v = 0; for (let i = 0; i < list.length; i += 3) v += (list[i] + list[i + 1] * f) * list[i + 2][t - 1];
+      a[t] = v * sc + Math.max(0, 1 - q * sc - this.hz[t]) * a[t - 1];
     }
   }
   canChi(h, k) {
@@ -230,15 +232,15 @@ export class Planner {
       sc.sort((x, y) => y[0] - x[0]);
       cand = sc.slice(0, s === 1 ? this.st.wide : Math.max(1, this.st.wide - 1)).map(x => x[1]);
     }
-    let best = null, bv = -1; const mid = Math.max(1, T >> 1);
+    let best = null, bv = -1; const mid = (T + 1) >> 1;
     for (const d of cand) { h.sub(d); const v = this.value(h, m, depth); h.add(d); const x = v[T] + v[mid]; if (x > bv) { bv = x; best = v; } }
     return best;
   }
   // 向聽較高：進張數 → 與一般手牌相比的快慢
   guess(h, m, ks, s, a) {
-    const { left, U } = this.tb; let u = 0; for (const k of ks) u += left[k] * (h.c[k] >= 2 ? 1.7 : 1);
-    const T = this.T, p = Math.min(.85, u / U * 1.55), nx = this.G[s - 1], v = this.taiGuess(h.c, m);
-    for (let t = 1; t <= T; t++) a[t] = p * nx[t - 1] * v + Math.max(0, 1 - p - this.hz[t]) * a[t - 1];
+    const { left, U } = this.tb; let u = 0, uc = 0; for (const k of ks) { u += left[k]; uc += left[k] * (h.c[k] >= 2 ? 3 : k < 27 ? .7 : 0) * W.claim; }
+    const T = this.T, nx = this.G[s - 1], v = this.taiGuess(h.c, m);
+    for (let t = 1; t <= T; t++) { const p = Math.min(.85, (u + uc * this.phi[t]) / U); a[t] = p * nx[t - 1] * v + Math.max(0, 1 - p - this.hz[t]) * a[t - 1]; }
   }
   taiGuess(c, m) {
     let tai = 1.3 + m.tai + this.fixed + (m.open ? 0 : .8);
@@ -247,8 +249,8 @@ export class Planner {
     return (base + unit * this.st.tai * tai) * (1 + 2 * isT) + unit * (this.dealerRon * (1 - isT) + this.dealerTsu * isT);
   }
   // 大牌路線（混一色／清一色／碰碰胡）：只看對路線有用的牌，估同樣的東西
-  plan(h, m) {
-    let best = 0; const T = this.T, { left, U, base, unit } = this.tb;
+  plan(h, m, T = this.Tnow) {
+    let best = 0; const { left, U, base, unit } = this.tb;
     if (!T || !this.st.plan) return 0;
     const suitMask = m.suit;
     for (let s = 0; s < 3; s++) {
@@ -256,7 +258,7 @@ export class Planner {
       const c = new Uint8Array(34); let n = 0, hon = m.honor;
       for (let k = 0; k < 34; k++) if (k >= 27 || (k / 9 | 0) === s) { c[k] = h.c[k]; n += c[k]; if (k >= 27 && c[k] >= 2) hon = 1; }
       if (n < 16 - 3 * m.n - 6) continue;
-      best = Math.max(best, this.planValue(new Hand(c, m.n), m, hon ? 4 : 7, k => k >= 27 || (k / 9 | 0) === s));
+      best = Math.max(best, this.planValue(new Hand(c, m.n), m, T, hon ? 4 : 7, k => k >= 27 || (k / 9 | 0) === s));
     }
     if (!m.chi) {
       let pairs = 0, tr = 0; for (let k = 0; k < 34; k++) { if (h.c[k] >= 3) tr++; else if (h.c[k] === 2) pairs++; }
@@ -264,19 +266,19 @@ export class Planner {
       if (tr + pairs >= need && dist <= need + 1) {
         const s = Math.max(0, dist - 1); let u = 0;
         for (let k = 0; k < 34; k++) if (h.c[k] === 2) u += left[k];
-        const p = Math.min(.8, u / U * 3.4), nx = s ? this.G[Math.min(8, s)] : null; let a = 0;
-        for (let t = 1; t <= T; t++) a = p * (nx ? nx[t - 1] * .8 : 1) + Math.max(0, 1 - p - this.hz[t]) * a;
+        const nx = s ? this.G[Math.min(8, s)] : null; let a = 0;
+        for (let t = 1; t <= T; t++) { const p = Math.min(.8, u / U * (1 + 2.2 * this.phi[t])); a = p * (nx ? nx[t - 1] * .8 : 1) + Math.max(0, 1 - p - this.hz[t]) * a; }
         best = Math.max(best, a * (base + unit * this.st.tai * (5.5 + m.tai + this.fixed + (tr >= 2 ? 1.5 : 0))) * 1.7);
       }
     }
     return best * this.st.plan;
   }
-  planValue(h, m, tai, ok) {
-    const ks = [], s = h.improve(ks), { left, U, base, unit } = this.tb, T = this.T;
+  planValue(h, m, T, tai, ok) {
+    const ks = [], s = h.improve(ks), { left, U, base, unit } = this.tb;
     if (s > 5) return 0;
     let u = 0; for (const k of ks) if (ok(k)) u += left[k] * (h.c[k] >= 2 ? 1.8 : 1.1);
-    const p = Math.min(.8, u / U * (s ? 1.35 : 3.3)), nx = s > 0 ? this.G[s - 1] : null; let a = 0;
-    for (let t = 1; t <= T; t++) a = p * (nx ? nx[t - 1] : 1) + Math.max(0, 1 - p - this.hz[t]) * a;
+    const nx = s > 0 ? this.G[s - 1] : null; let a = 0;
+    for (let t = 1; t <= T; t++) { const p = Math.min(.8, u / U * (1 + this.phi[t] * (s ? .5 : 2.2))); a = p * (nx ? nx[t - 1] : 1) + Math.max(0, 1 - p - this.hz[t]) * a; }
     let t2 = tai + 1 + m.tai + this.fixed; for (let k = 27; k < 34; k++) if (h.c[k] >= 2) t2 += honorTai(k, this.seat, this.round) * (h.c[k] >= 3 ? 1 : .6);
     return a * (base + unit * this.st.tai * t2) * 1.75;
   }
@@ -285,7 +287,7 @@ export class Planner {
 // ---- 把一手牌（待打）換成每張打法的分數 ----
 const PUSH = [3, 2.6, 2.2, 1.8, 1.5, 1.2, 1, 1, 1];      // 各向聽若硬衝，大約還要冒險幾次
 export function discardOptions(pl, h, meldList, { skip } = {}) {
-  const { tb, st, T } = pl, m = pl.setMelds(meldList), out = [], ks = [], { left } = tb;
+  const { tb, st, Tnow: T } = pl, m = pl.setMelds(meldList), out = [], ks = [], { left } = tb;
   let bestS = 99;
   for (let k = 0; k < 34; k++) {
     if (!h.c[k] || (skip && skip(k))) continue;
@@ -334,7 +336,7 @@ export function evaluate(view, legal, style = BASE_STYLE) {
   } else if (view.last) {
     const h = new Hand(c, melds.length), m = pl.setMelds(melds), k = kindOf(view.last.id), s = h.shanten();
     const ks = []; h.improve(ks); const kinds = ks.map(x => ({ k: x, left: tb.left[x] }));
-    const w = Math.max(pl.value(h, m, style.depth)[pl.T], s > 0 ? pl.plan(h, m) : 0);
+    const w = Math.max(pl.value(h, m, style.depth)[pl.T], s > 0 ? pl.plan(h, m, pl.T) : 0);
     const base = { shanten: s, kinds, total: kinds.reduce((x, y) => x + y.left, 0), win: w, risk: 0 };
     for (const a of legal) {
       if (a.t === 'pass') res.push({ ...base, action: a, value: settle(pl, w, s) });
@@ -355,7 +357,7 @@ export function evaluate(view, legal, style = BASE_STYLE) {
 }
 // 槓：多摸一張，手牌少一組
 function kongOption(pl, action, c, melds, risk) {
-  const h = new Hand(c, melds.length), m = pl.setMelds(melds), ks = [], s = h.improve(ks), v = pl.value(h, m, pl.st.depth), T = pl.T;
+  const h = new Hand(c, melds.length), m = pl.setMelds(melds), ks = [], s = h.improve(ks), v = pl.value(h, m, pl.st.depth), T = pl.Tnow;
   // 立刻補一張：摸到有用的牌就直接前進
   let p = 0, gain = 0; const { left, U } = pl.tb;
   for (const k of ks) {
