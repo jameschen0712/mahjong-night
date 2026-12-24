@@ -23,3 +23,14 @@
 
 ## 自動測試鉤子
 `window.__mj = {version, screen(), state(), legal(), act(action), autoplay(on), speed(x), errors:[]}`；全域錯誤收進 errors。`?debug=1` 才顯示除錯資訊。
+
+## 分工（骨架 js/store.js、js/ui/app.js 已由統籌寫好，可小改但要相容並在回報註明）
+- **牌桌組**：`index.html`（#app #sheets #toast、載入 main.js）`js/main.js` `style.css`（共用 tokens、.btn .icon-btn .top .sheet .row 等共用元件＋標題以外的共通排版）`js/game.js` `js/ui/table.js`（可拆 table-*.js、table.css）`js/ui/result.js` `test/game.test.js`、`window.__mj`。**先在 10 分鐘內交出 index.html、main.js、style.css 的共用元件**，頁面組在等。
+- **頁面組**：`pages.css` 與 `js/ui/{title,career,story,free,drill,log,replay,report,settings,rules,tutorial,wardrobe}.js`、`js/progress.js`（經驗值、星數、成就、stat 計數，純邏輯可測）`test/progress.test.js`。
+- 牌桌進入點：`go('table', {mode:'career'|'boss'|'free'|'retry', venue, seats:[charId×3], hands:{type:'round'|'hands', n}, resume:true?, retry:{handId, step}?})`；續玩 `go('table',{resume:true})`（讀 data().match）。
+- 牌譜 record：`{id, t, mode, venue, seats:[charId×3], params:{newHand 的參數}, actions:s.log, judges:[{step(actions 索引), type, grade, score, title, why, best}], result, points:[4]（局後）, delta:[4], hands0}`。牌桌組寫入（store.putHand），頁面組讀取。
+- progress.js：`onDecision(judge, ms)`→ `{xp, combo}`；`onHand(record, finalState)`→ `{xp, unlocked:[成就], levelUp}`；`onMatch({mode, venue, points, rank, avgScore, bossBeaten})`→ `{stars, unlockedVenue, story:'after'|null, xp, unlocked, levelUp}`；`rankTitle(level)`。牌桌組在對應時機呼叫並把回傳值顯示出來。
+- 整場結束由牌桌組顯示總結（名次、星數、經驗、解鎖），按鈕：下一步（有劇情先 `go('story',{venue, part:'after'})`）／再來一場／回地圖。
+- story：`go('story',{part:'prologue'|'before'|'boss'|'after'|'ending', venue, next:{name,params}})` 播完或跳過後 replace 到 next。
+- drill：`go('drill',{kind?, leaks?})`。replay：`go('replay',{handId, step?})`，頁內「從這裡重打」→ `go('table',{mode:'retry', retry:{handId, step}})`。重打不計經驗與戰績，結束後顯示與原本的比較。
+- 牌面用 `mountSprite()` 一次後 `tileFace(kind)`。場景與頭像 SVG 很大，只在需要時產生並快取字串。

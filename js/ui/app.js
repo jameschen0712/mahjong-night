@@ -1,0 +1,59 @@
+// 畫面路由與共用元件。每個畫面模組：export function mount(root, params) → { unmount?() }
+import * as audio from '../audio.js';
+import { icon } from '../art/tiles-art.js';
+import { data, save } from '../store.js';
+const SCREENS = {
+  title: () => import('./title.js'), career: () => import('./career.js'), story: () => import('./story.js'),
+  table: () => import('./table.js'), free: () => import('./free.js'), drill: () => import('./drill.js'),
+  log: () => import('./log.js'), replay: () => import('./replay.js'), report: () => import('./report.js'),
+  settings: () => import('./settings.js'), rules: () => import('./rules.js'), tutorial: () => import('./tutorial.js'), wardrobe: () => import('./wardrobe.js'),
+};
+let cur = null, token = 0, stack = [];
+export const current = () => cur?.name;
+/** 切換畫面。opts.replace：不留在返回堆疊 */
+export async function go(name, params = {}, opts = {}) {
+  const my = ++token;
+  let mod; try { mod = await SCREENS[name](); } catch (e) { report(e); toast('這一頁載入失敗，請再試一次'); return; }
+  if (my !== token) return;
+  try { cur?.view?.unmount?.(); } catch (e) { report(e); }
+  closeSheets();
+  if (cur && !opts.replace && !opts.back) stack.push({ name: cur.name, params: cur.params });
+  if (name === 'title') stack = [];
+  const root = document.createElement('main'); root.className = 'screen screen-' + name; root.id = 'screen';
+  document.getElementById('app').replaceChildren(root);
+  cur = { name, params, view: null };
+  try { cur.view = mod.mount(root, params) || {}; } catch (e) { report(e); toast('畫面出了點狀況，已回到首頁'); if (name !== 'title') go('title'); }
+}
+export function back() { const p = stack.pop(); return p ? go(p.name, p.params, { back: true }) : go('title', {}, { back: true }); }
+export const errors = [];
+export function report(e) { errors.push(String(e?.stack || e)); if (errors.length > 50) errors.shift(); console.error(e); }
+/** HTML 跳脫 */
+export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** 標準頁首：返回鍵＋標題＋右側自訂 */
+export const header = (title, right = '') => `<header class="top"><button class="icon-btn press" data-back aria-label="返回">${icon('back')}</button><h1>${esc(title)}</h1><div class="top-right">${right}</div></header>`;
+export function toast(msg, ms = 2200) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+/** 由下滑出的抽屉；回傳 {el, close}。點背景或 Esc 關閉 */
+export function sheet({ title = '', html = '', onClose, cls = '', dismissable = true } = {}) {
+  const w = document.createElement('div'); w.className = 'sheet-wrap ' + cls;
+  w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-head"><h2>${esc(title)}</h2>${dismissable ? `<button class="icon-btn press" data-close aria-label="關閉">${icon('close')}</button>` : ''}</div><div class="sheet-body">${html}</div></div>`;
+  let closed = false;
+  const close = v => { if (closed) return; closed = true; w.remove(); onClose?.(v); };
+  w.addEventListener('click', e => { if (dismissable && (e.target === w || e.target.closest('[data-close]'))) close(); });
+  w._close = close; w._dismiss = dismissable; document.getElementById('sheets').append(w); audio.sfx('open');
+  return { el: w, close };
+}
+export const closeSheets = () => document.querySelectorAll('#sheets .sheet-wrap').forEach(w => w._close());
+/** 確認框 → Promise<boolean> */
+export const confirmBox = (title, text, yes = '確定', no = '取消') => new Promise(ok => {
+  const s = sheet({ title, html: `<p>${esc(text)}</p><div class="row"><button class="btn ghost press" data-n>${esc(no)}</button><button class="btn main press" data-y>${esc(yes)}</button></div>`, cls: 'confirm', onClose: v => ok(!!v) });
+  s.el.querySelector('[data-y]').onclick = () => s.close(true); s.el.querySelector('[data-n]').onclick = () => s.close(false);
+});
+export function applyAudio() { const s = data().settings; audio.setVolumes({ music: s.music, sfx: s.sfx }); }
+export function boot() {
+  addEventListener('error', e => report(e.error || e.message)); addEventListener('unhandledrejection', e => report(e.reason));
+  addEventListener('pointerdown', () => { audio.unlock(); }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.suspend(); } else audio.resume(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { const w = [...document.querySelectorAll('#sheets .sheet-wrap')].pop(); if (w?._dismiss) w._close(); } });
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.quiet) audio.sfx('tap'); if (e.target.closest('[data-back]')) back(); });
+  applyAudio();
+}

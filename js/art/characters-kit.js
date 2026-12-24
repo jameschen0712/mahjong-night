@@ -58,7 +58,7 @@ export const flat = (d, f, w = 2.6) => `<path d="${d}" fill="${f}" stroke="${L}"
 export const oval = (x, y, a, b, f, extra = '') => (!b || a === b ? `<circle cx="${R(x)}" cy="${R(y)}" r="${a}"` : `<ellipse cx="${R(x)}" cy="${R(y)}" rx="${a}" ry="${b}"`) + ` fill="${f || L}"${extra && ' ' + extra}/>`;
 
 let seq = 0;
-export const uid = () => 'k' + (seq++).toString(36);
+export const uid = () => 'ch' + (seq++).toString(36);
 
 // 主要塊面：亮面／暗面／霓虹描邊＋有粗細變化的外線
 export function cel(d, f, s, o = {}) {
