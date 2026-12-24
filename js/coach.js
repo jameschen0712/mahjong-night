@@ -1,12 +1,15 @@
 // 教練：給建議、評分、說理由。與最強電腦用同一顆腦（bot-eval），只吃 view。
 //   advise(view, legal) → {best, options:[{action,value,label,why}], danger?}
-//   judge(view, legal, action) → {grade, score, best, title, why, loss, tag}（tag 供弱點統計）
+//   judge(view, legal, action) → {grade, score, best, title, why, loss, tag, stake, trivial}（tag 供弱點統計；trivial＝選哪個都差不多，不計分也不必稱讚）
+//   handScore(judges) → 整局 0..100 或 null；matchScore([judges…]) 多局平均
 //   tenpai(view) → [{discard?, waits:[{k,left,tai}]}]；danger(view) → {kind:0..1 放槍機率}；weakness(records)
 import { kindOf, nameOf } from './tiles.js';
 import { score, dealerTaiOf } from './score.js';
 import { waits as waitKinds, seenOf, handIds } from './hand.js';
 import { evaluate, readTable } from './bot-eval.js';
 import { paramsFor } from './bot.js';
+import { handScore } from './coach-score.js';
+export { handScore, matchScore } from './coach-score.js';
 
 const SCORE = { good: 100, ok: 85, minor: 45, bad: 0 };
 const PARAM = paramsFor('balanced', 'hard');
@@ -84,30 +87,36 @@ export function advise(view, legal) {
 }
 
 // 分數差（以底 100、每台 20 為準的點數）→ 等第
-const LIMIT = { good: 2.5, ok: 11, minor: 26 };
+const LIMIT = { good: 2, ok: 8, minor: 22 };
+// 這一手選好選壞差多少（最好的 − 平均）；太小＝無關緊要（trivial）。只有一個合理選項、又選對了，降權
+function stakeOf(options, unit, loss) {
+  if (options[0].value > 5000) return { stake: 12, trivial: false };
+  const v = options.map(o => o.value / unit), st = v[0] - v.reduce((a, b) => a + b, 0) / v.length;
+  if (st < 2) return { stake: 0, trivial: loss < LIMIT.ok };
+  const lone = v.filter(x => v[0] - x <= 6).length === 1;
+  return { stake: Math.round(Math.min(12, st) * (lone && loss < LIMIT.good ? .3 : 1) * 10) / 10, trivial: false };
+}
 export function judge(view, legal, action) {
   if (!legal.length || !action) return null;
   const { options, tb } = analyse(view, legal), b = options[0], c = options.find(o => same(o.action, action));
   if (!c) return null;
-  const mk = (grade, title, why, tag, loss = 0) => ({ grade, score: SCORE[grade], best: b.action, title, why, loss: Math.round(loss * 10) / 10, tag });
+  const unit = (tb.base + 3 * tb.unit) / 160, loss = c === b ? 0 : Math.min(200, (b.value - c.value) / unit), st = stakeOf(options, unit, loss);
+  const mk = (grade, title, why, tag) => ({ grade, score: SCORE[grade], best: b.action, title: st.trivial && grade === 'good' ? '這手差別不大' : title, why, loss: Math.round(loss * 10) / 10, tag, stake: st.stake, trivial: st.trivial });
   if (c === b) {
     const t = b.action.t, title = t === 'ron' || t === 'tsumo' ? '漂亮，胡了' : t === 'pass' ? '忍得好' : b.shanten === 0 ? '聽牌了' : t === 'discard' && b.prob === 0 && tb.opp.some(o => o.pT > .5) ? '守得穩' : '好判斷';
     return mk('good', title, whyOption(b, tb), null);
   }
-  if (b.action.t === 'ron' || b.action.t === 'tsumo') return mk('bad', '有胡沒胡', `這張已經成胡，${b.action.t === 'ron' ? '放掉還要過水，自己摸牌前都不能胡別人的' : '不必再等'}。`, 'missedwin', 200);
-  const unit = (tb.base + 3 * tb.unit) / 160, loss = (b.value - c.value) / unit;
-  // 手牌還很散時估計本來就粗，放寬標準
-  const slack = 1 + .2 * Math.max(0, Math.min(b.shanten, 5) - 1);
-  let grade = loss <= LIMIT.good * slack ? 'good' : loss <= LIMIT.ok * slack ? 'ok' : loss <= LIMIT.minor * slack ? 'minor' : 'bad';
+  if (b.action.t === 'ron' || b.action.t === 'tsumo') return mk('bad', '有胡沒胡', `這張已經成胡，${b.action.t === 'ron' ? '放掉還要過水，自己摸牌前都不能胡別人的' : '不必再等'}。`, 'missedwin');
+  let grade = loss <= LIMIT.good ? 'good' : loss <= LIMIT.ok ? 'ok' : loss <= LIMIT.minor ? 'minor' : 'bad';
   const x = explain(view, tb, b, c);
   // 只差在牌型細節、進張幾乎一樣的，不算錯
-  if (x.tag === 'shape' && (grade === 'minor' || grade === 'bad')) grade = loss > LIMIT.minor * slack * 1.5 ? 'minor' : 'ok';
+  if (x.tag === 'shape' && (grade === 'minor' || grade === 'bad')) grade = loss > LIMIT.minor * 1.5 ? 'minor' : 'ok';
   // 為了大牌多繞路、進張只少一點，都不算大錯
   if (x.tag === 'value' && b.plan && grade !== 'good') grade = 'ok';
   if (x.tag === 'narrow' && grade === 'bad' && c.total > b.total * .6) grade = 'minor';
-  if (grade === 'good') return mk('good', '好判斷', `${label(c.action, view)}和${label(b.action, view)}差不多，都可以。`, null, loss);
-  if (grade === 'ok') return mk('ok', '可以，差一點點', x.why, null, loss);
-  return mk(grade, x.title, x.why, x.tag, loss);
+  if (grade === 'good') return mk('good', '好判斷', `${label(c.action, view)}和${label(b.action, view)}差不多，都可以。`, null);
+  if (grade === 'ok') return mk('ok', '可以，差一點點', x.why, null);
+  return mk(grade, x.title, x.why, x.tag);
 }
 
 // 為什麼 b 比 c 好
@@ -196,10 +205,9 @@ export function weakness(records) {
   for (const j of all) if (miss(j) && LEAKS[j.tag]) { const t = tally[j.tag] ||= { count: 0, cost: 0 }; t.count++; t.cost += Math.min(60, j.loss || 15); }
   const leaks = Object.entries(tally).filter(([id, t]) => t.count >= 2 || id === 'missedwin' || recs.length < 4).sort((a, b) => b[1].cost - a[1].cost)
     .map(([id, t]) => ({ id, title: LEAKS[id][0], detail: LEAKS[id][1], count: t.count, rate: Math.round(t.count / Math.max(1, recs.length) * 100) / 100, drill: LEAKS[id][2], cost: Math.round(t.cost) }));
-  const avg = a => a.length ? a.reduce((x, j) => x + (j.score ?? SCORE[j.grade] ?? 0), 0) / a.length : 0;
-  const per = recs.map(r => Math.round(avg(r.judges))), h = Math.floor(per.length / 2), mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  const per = recs.map(r => handScore(r.judges)).filter(x => x != null).map(Math.round), h = Math.floor(per.length / 2), mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   const diff = h >= 2 ? Math.round(mean(per.slice(0, h)) - mean(per.slice(h))) : 0;
-  return { n: recs.length, avg: Math.round(avg(all)), byType, leaks, trend: { values: per.slice().reverse(), diff, dir: diff >= 3 ? 'up' : diff <= -3 ? 'down' : 'flat' }, style: styleOf(recs, tally) };
+  return { n: recs.length, avg: Math.round(mean(per)), byType, leaks, trend: { values: per.slice().reverse(), diff, dir: diff >= 3 ? 'up' : diff <= -3 ? 'down' : 'flat' }, style: styleOf(recs, tally) };
 }
 function styleOf(recs, tally) {
   const done = recs.filter(r => r.result); if (!done.length) return null;

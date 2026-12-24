@@ -44,15 +44,15 @@ export { TUTORIAL, TIPS, GLOSSARY } from './content-learn.js';
 // targetScore＝第二顆星的決策平均分；rounds＝正式打幾圈；hands＝「快速」局數；bossHands＝魔王桌局數
 export const VENUES = [
   { id: 'yard', name: '阿嬤家客廳', subtitle: '第一夜・三缺一', desc: '鎢絲燈、藤椅、嗑不完的瓜子。大家嘴上讓你，手上可沒有。',
-    boss: 'grandma', targetScore: 68, rounds: 1, hands: 4, bossHands: 4, music: 'yard', skin: 'yard', accent: '#ffb84d' },
+    boss: 'grandma', targetScore: 60, rounds: 1, hands: 4, bossHands: 4, music: 'yard', skin: 'yard', accent: '#ffb84d' },
   { id: 'market', name: '收市後的菜市場', subtitle: '第二夜・砧板旁', desc: '燈泡串底下打牌，速度快、聲音大。先學會在吵鬧裡看清楚牌河。',
-    boss: 'butcher', targetScore: 71, rounds: 1, hands: 4, bossHands: 4, music: 'market', skin: 'market', accent: '#ff8a4c' },
+    boss: 'butcher', targetScore: 64, rounds: 1, hands: 4, bossHands: 4, music: 'market', skin: 'market', accent: '#ff8a4c' },
   { id: 'temple', name: '廟口榕樹下', subtitle: '第三夜・話說一半', desc: '石桌很涼，對手很穩。這裡贏的關鍵，是知道什麼時候不要衝。',
-    boss: 'uncle', targetScore: 74, rounds: 1, hands: 4, bossHands: 4, music: 'temple', skin: 'temple', accent: '#ff4f5e' },
+    boss: 'uncle', targetScore: 68, rounds: 1, hands: 4, bossHands: 4, music: 'temple', skin: 'temple', accent: '#ff4f5e' },
   { id: 'train', name: '末班夜車', subtitle: '第四夜・對號入座', desc: '窗外燈火一直退，牌局準時發車。每個對手都會算，你也要會。',
-    boss: 'conductor', targetScore: 77, rounds: 1, hands: 4, bossHands: 4, music: 'train', skin: 'train', accent: '#35c9b8' },
+    boss: 'conductor', targetScore: 72, rounds: 1, hands: 4, bossHands: 4, music: 'train', skin: 'train', accent: '#35c9b8' },
   { id: 'tower', name: '頂樓招待所', subtitle: '第五夜・絨布盒', desc: '整座城市在腳下，桌上只有洗牌聲。缺了四十年的那張牌，就在這裡。',
-    boss: 'madam', targetScore: 80, rounds: 1, hands: 4, bossHands: 4, music: 'tower', skin: 'tower', accent: '#b58cff' },
+    boss: 'madam', targetScore: 76, rounds: 1, hands: 4, bossHands: 4, music: 'tower', skin: 'tower', accent: '#b58cff' },
 ];
 
 // tell＝對手打法提示（照電腦風格寫，可在對手資訊卡顯示）

@@ -3,6 +3,7 @@ import { go, header, report } from './app.js';
 import { hands } from '../store.js';
 import { VENUE_BY_ID } from '../content.js';
 import { avgOf } from '../progress.js';
+import { matchScore } from '../coach-score.js';
 import { icon, on, pts, when, charName, MODE, tiles } from './pagekit.js';
 import * as audio from '../audio.js';
 
@@ -39,7 +40,7 @@ export function mount(root, { filter } = {}) {
   }
   hands().then(a => {
     if (dead) return; all = a.filter(h => h.mode !== 'retry');
-    const js = all.slice(0, 20).flatMap(h => h.judges || []), avg = avgOf(js);
+    const avg = matchScore(all.slice(0, 20).map(h => h.judges || []));
     if (avg !== null) root.querySelector('[data-sum]').textContent = `最近 ${Math.min(20, all.length)} 局，決策平均 ${Math.round(avg)} 分`;
     paint();
   }).catch(e => { report(e); paint(); });

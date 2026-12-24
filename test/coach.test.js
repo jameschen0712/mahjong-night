@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { advise, judge, tenpai, danger, weakness } from '../js/coach.js';
+import { advise, judge, tenpai, danger, weakness, handScore, matchScore } from '../js/coach.js';
 import { decide } from '../js/bot.js';
 import { rng, kindOf } from '../js/tiles.js';
 import { waitsOf } from '../js/score.js';
@@ -11,7 +11,7 @@ function record(seed, level, each) {
   const s = E.newHand({ seed, dealer: seed % 4 }), r = rng(seed), judges = []; E.start(s);
   while (s.phase !== 'end') {
     const p = E.pending(s)[0], l = E.legal(s, p), v = E.view(s, p), frozen = JSON.stringify([v, l]);
-    const a = decide(v, l, { level: p ? 'mid' : level, style: STY[(seed + p) % 5], random: r });
+    const a = !p && level === 'random' ? l[r() * l.length | 0] : decide(v, l, { level: p ? 'mid' : level, style: STY[(seed + p) % 5], random: r });
     if (p === 0 && l.length > 1) { const j = judge(v, l, a); each?.(v, l, a, j); judges.push({ type: a.t === 'discard' ? 'discard' : v.phase === 'claim' ? 'claim' : 'kong', ...j, act: a }); assert.equal(JSON.stringify([v, l]), frozen, '不可改動輸入'); }
     E.act(s, p, a);
   }
@@ -31,9 +31,19 @@ test('有胡沒胡一定是 bad', () => {
   for (let i = 1; i <= 120; i++) record(i, 'mid', (v, l, a) => { if (a.t !== 'ron' && a.t !== 'tsumo') return; const other = l.find(x => x.t === 'pass' || x.t === 'discard'); hit++; const j = judge(v, l, other); assert.equal(j.grade, 'bad'); assert.equal(j.best.t, a.t); });
   assert.ok(hit > 5);
 });
-test('越強的打法評分越高；不冤枉強的人', () => {
-  const avg = L => { const js = []; for (let i = 1; i <= 80; i++) js.push(...record(i, L).judges); const f = g => (100 * js.filter(j => j.grade === g).length / js.length).toFixed(0) + '%'; const m = js.reduce((a, j) => a + j.score, 0) / js.length; console.log(L, '均分', m.toFixed(1), 'good', f('good'), 'ok', f('ok'), 'minor', f('minor'), 'bad', f('bad')); return m; };
-  const e = avg('easy'), m = avg('mid'), h = avg('hard'); assert.ok(e < m && m < h && h > 90);
+test('整局決策分：亂打 < 45、easy 約 60、mid 約 80、hard 88 以上', () => {
+  const avg = L => {
+    const hs = []; let good = 0, n = 0;
+    for (let i = 1; i <= 150; i++) { const js = record(i, L).judges; for (const j of js) { assert.ok(j.stake >= 0 && typeof j.trivial === 'boolean'); if (!j.trivial) { n++; if (j.grade === 'good') good++; } } hs.push(js); }
+    const m = matchScore(hs); console.log(L, '整局分', m.toFixed(1), '有差別的決定', (n / 150).toFixed(1), '其中 good', (100 * good / n).toFixed(0) + '%'); return m;
+  };
+  const r = avg('random'), e = avg('easy'), m = avg('mid'), h = avg('hard');
+  assert.ok(r < 45, 'random ' + r); assert.ok(e >= 58 && e <= 70, 'easy ' + e); assert.ok(m >= 74 && m <= 83, 'mid ' + m); assert.ok(h >= 88, 'hard ' + h);
+});
+test('handScore 邊界', () => {
+  assert.equal(handScore([]), null); assert.equal(handScore([{ grade: 'good', score: 100, trivial: true, stake: 0, loss: 0 }]), null);
+  assert.equal(handScore([{ score: 100, stake: 10, loss: 1, trivial: false }]), 100); assert.equal(handScore([{ score: 80 }, { score: 100 }]), 90);
+  assert.equal(handScore([{ score: 0, stake: 5, loss: 90, trivial: false }]), 24);
 });
 test('tenpai 與規則一致；danger 在 0..1', () => {
   let n = 0;

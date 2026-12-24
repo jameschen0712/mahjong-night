@@ -18,10 +18,12 @@ export function mount(root, { part = 'prologue', venue = 'yard', next } = {}) {
     <button class="st-box" data-quiet="1" aria-label="下一句"><span class="st-name"></span><span class="st-text" aria-live="polite"></span><i class="st-next">${icon('next')}</i><span class="st-dots"><i></i></span></button>`;
   const $ = s => root.querySelector(s), box = $('.st-box'), text = $('.st-text'), name = $('.st-name'), acts = [$('.st-act.l'), $('.st-act.r')];
   audio.music(part === 'boss' ? 'boss' : v.music || v.id);
-  function finish() {
+  function finish(skip = false) {
     if (over) return; over = true; clearTimeout(timer);
-    const r = onStory(part, venue);
-    go(to.name, to.params, { replace: true }); celebrate(r);
+    let r = onStory(part, venue), t = to;
+    // 序章按跳過，緊接著的第一夜開場也一起跳過，不用按兩次
+    if (skip === true && part === 'prologue' && t.name === 'story') { r = onStory(t.params.part, t.params.venue); t = t.params.next || { name: 'career', params: {} }; }
+    go(t.name, t.params, { replace: true }); celebrate(r);
   }
   function type(s) {
     const a = [...s]; let n = 0; full = false; box.classList.remove('full');
@@ -53,7 +55,7 @@ export function mount(root, { part = 'prologue', venue = 'yard', next } = {}) {
     type(l.text);
   }
   const tap = () => { if (over) return; if (!full) fill(); else show(); };
-  root.addEventListener('click', e => { if (e.target.closest('[data-skip]')) finish(); else tap(); });
+  root.addEventListener('click', e => { if (e.target.closest('[data-skip]')) finish(true); else tap(); });
   const key = e => { if (e.key === 'Enter' && e.target.closest?.('button')) return; if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); tap(); } };
   addEventListener('keydown', key);
   if (lines.length) show(); else queueMicrotask(finish);

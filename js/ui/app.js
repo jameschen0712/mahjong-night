@@ -22,7 +22,7 @@ export async function go(name, params = {}, opts = {}) {
   const root = document.createElement('main'); root.className = 'screen screen-' + name; root.id = 'screen';
   document.getElementById('app').replaceChildren(root);
   cur = { name, params, view: null };
-  try { cur.view = mod.mount(root, params) || {}; } catch (e) { report(e); toast('畫面出了點狀況，已回到首頁'); if (name !== 'title') go('title'); }
+  try { cur.view = mod.mount(root, params) || {}; } catch (e) { report(e); if (name !== 'title') { toast('畫面出了點狀況，已回到首頁'); go('title'); } else if (data().match || data().retry) { data().match = data().retry = null; save(); go('title'); } else root.innerHTML = '<div class="empty stack"><p>首頁沒開成功。</p><button class="btn main press" onclick="location.reload()">重新整理</button></div>'; }
 }
 export function back() { const p = stack.pop(); return p ? go(p.name, p.params, { back: true }) : go('title', {}, { back: true }); }
 export const errors = [];
@@ -34,7 +34,8 @@ export const header = (title, right = '') => `<header class="top"><button class=
 export function toast(msg, ms = 2200) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
 /** 由下滑出的抽屉；回傳 {el, close}。點背景或 Esc 關閉 */
 export function sheet({ title = '', html = '', onClose, cls = '', dismissable = true } = {}) {
-  const w = document.createElement('div'); w.className = 'sheet-wrap ' + cls;
+  document.querySelectorAll('#sheets .sheet-wrap').forEach(o => { if (title && o.dataset.t === title) o._close(); });   // 連點不會疊出兩張一樣的
+  const w = document.createElement('div'); w.className = 'sheet-wrap ' + cls; w.dataset.t = title;
   w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-head"><h2>${esc(title)}</h2>${dismissable ? `<button class="icon-btn press" data-close aria-label="關閉">${icon('close')}</button>` : ''}</div><div class="sheet-body">${html}</div></div>`;
   let closed = false;
   const close = v => { if (closed) return; closed = true; w.remove(); onClose?.(v); };
@@ -44,8 +45,8 @@ export function sheet({ title = '', html = '', onClose, cls = '', dismissable = 
 }
 export const closeSheets = () => document.querySelectorAll('#sheets .sheet-wrap').forEach(w => w._close());
 /** 確認框 → Promise<boolean> */
-export const confirmBox = (title, text, yes = '確定', no = '取消') => new Promise(ok => {
-  const s = sheet({ title, html: `<p>${esc(text)}</p><div class="row"><button class="btn ghost press" data-n>${esc(no)}</button><button class="btn main press" data-y>${esc(yes)}</button></div>`, cls: 'confirm', onClose: v => ok(!!v) });
+export const confirmBox = (title, text, yes = '確定', no = '取消', danger = false) => new Promise(ok => {
+  const s = sheet({ title, html: `<p>${esc(text)}</p><div class="row"><button class="btn ghost press" data-n>${esc(no)}</button><button class="btn ${danger ? 'red' : 'main'} press" data-y>${esc(yes)}</button></div>`, cls: 'confirm', onClose: v => ok(!!v) });
   s.el.querySelector('[data-y]').onclick = () => s.close(true); s.el.querySelector('[data-n]').onclick = () => s.close(false);
 });
 export function applyAudio() { const s = data().settings; audio.setVolumes({ music: s.music, sfx: s.sfx }); }

@@ -3,7 +3,7 @@
 // createMatch({mode, venue, seats:[charId×3], players:[null,{id,style,level}×3], hands:{type:'round'|'hands',n}, opts, seed}) → m
 //   m 是純 JSON（就是存檔 data().match）：{v, mode, venue, seats, players, hands, opts, seed, points:[4], handNo(1 起),
 //     next:{dealer,round,streak,firstDealer}, status:'hand'|'handEnd'|'over', s 引擎狀態, params, hands0, judges, id,
-//     history:[{delta,type,winners,loser,avg}], scores:[每個決定的分數], last 上一局牌譜, retry?}
+//     history:[{delta,type,winners,loser,avg}], scores:[每個有差別的決定的分數], last 上一局牌譜, retry?}
 // createRetry(record, step) → m（mode 'retry'，只有這一局，先重播到第 step 個動作之前）
 // createGame(m, ui, brain) → g
 //   ui（全部可省略；回傳 Promise 會被等待，但每一步都有上限時間，卡住就放行）：
@@ -12,6 +12,7 @@
 //   brain：{decide(view,legal,{style,level,random,seed}), judge(view,legal,action)}（可回傳 Promise；judge 可為 null）
 //   g.run() 開始或繼續；g.submit(askId, action) → 是否接受；g.next() 下一局（回傳 false 表示整場結束）；g.stop()；g.pause(bool)
 // 保險絲：電腦決策丟錯或不合法 → 用安全預設動作；askId 每次遞增，過期或重複的點擊一律無效。
+import { handScore } from './coach-score.js';
 import { newHand, start, legal, act, pending, view, nextHand } from './engine.js';
 import { rng } from './tiles.js';
 
@@ -34,6 +35,27 @@ function deal(m) {
   m.params = { ...m.next, seed: mix(m.seed, m.handNo), opts: { ...m.opts } };
   m.s = newHand(m.params); m.id = uid(m.params.seed); m.judges = []; m.auto = []; m.hands0 = null; m.status = 'hand';
 }
+/** 牌局狀態是否完好：144 張牌不多不少，而且一定有人能動作 */
+export function sane(s) {
+  try {
+    if (s.phase === 'deal') return s.wall.length === 144;
+    const ids = [...s.wall.slice(s.head, s.tail), ...s.hands.flat(), ...s.melds.flat().flatMap(x => x.tiles), ...s.flowers.flat(), ...s.rivers.flat().filter(x => !x.claimed).map(x => x.id)];
+    if (ids.length !== 144 && s.phase !== 'end' || new Set(ids).size !== ids.length || !Array.isArray(s.log)) return false;
+    if (s.phase === 'end') return Array.isArray(s.result?.delta) && Array.isArray(s.result.winners);
+    const p = pending(s); for (let i = 0; i < 4; i++) view(s, i);
+    return p.length > 0 && p.every(i => legal(s, i).length > 0);
+  } catch { return false; }
+}
+/** 存檔壞掉的牌局：先用動作紀錄重播救回來，救不回來就保留點數、這一局重發 */
+export function repair(m, force) {
+  if (m.status !== 'hand' || (!force && sane(m.s))) return m;
+  if (!force) try {
+    const s = newHand(m.params); start(s); for (const x of m.s.log) act(s, x.seat, x.action);
+    if (sane(s)) { m.s = s; return m; }
+  } catch { /* 紀錄也壞了 */ }
+  if (m.next) { m.seed = (m.seed + 1) >>> 0; m.handNo--; deal(m); }
+  return m;
+}
 export function createRetry(rec, step, players) {
   const s = newHand(rec.params); start(s);
   const hands0 = s.hands.map(h => h.slice());
@@ -54,6 +76,8 @@ export function isLast(m) {
 }
 /** 名次（1 起）；同分以離起莊近者在前，玩家同分優先 */
 export const ranks = points => points.map((p, i) => 1 + points.filter((q, j) => q > p || (q === p && j < i)).length);
+/** 整場決策分：每局 handScore 的平均；還沒有可計分的決定時回傳 null */
+export const matchAvg = m => { const a = m.history.map(h => h.avg).filter(x => x != null); return a.length ? average(a) : null; };
 export const average = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 
 /** 永遠合法的預設動作：能過就過，否則打剛摸的牌 */
@@ -136,9 +160,9 @@ export function createGame(m, ui = {}, brain = {}) {
     if (dead || m.status !== 'hand') return;
     const s = m.s, r = s.result;
     m.points = m.points.map((p, i) => p + r.delta[i]);
-    const scores = m.judges.map(j => j.score);
+    const scores = m.judges.filter(j => !j.trivial).map(j => j.score), hs = handScore(m.judges);
     m.scores.push(...scores);
-    m.history.push({ delta: r.delta.slice(), type: r.type, winners: r.winners.map(w => w.seat), loser: r.loser, avg: scores.length ? Math.round(average(scores)) : null });
+    m.history.push({ delta: r.delta.slice(), type: r.type, winners: r.winners.map(w => w.seat), loser: r.loser, avg: hs == null ? null : Math.round(hs) });
     m.last = {
       id: m.id, t: Date.now(), mode: m.mode, venue: m.venue, seats: m.seats, params: m.params, actions: s.log.map(x => ({ seat: x.seat, action: x.action, ...(x.ok && { ok: true }) })),
       judges: m.judges, result: r, points: m.points.slice(), delta: r.delta.slice(), hands0: m.hands0, handNo: m.handNo,
@@ -175,7 +199,9 @@ export function createGame(m, ui = {}, brain = {}) {
   }
   const g = {
     m, get asked() { return asked && { id: asked.id, legal: asked.legal }; },
-    async run() { if (running || dead) return; running = true; try { await loop(); } catch (e) { oops(e); } finally { running = false; } },
+    async run() { if (running || dead) return; running = true;
+      for (let n = 0; n < 3; n++) try { await loop(); break; } catch (e) { oops(e); if (dead || m.status !== 'hand' || !m.next) break; repair(m, true); save(); }   // 流程出錯也不能停在半路：重發這一局
+      running = false; },
     submit(id, a) {
       if (dead || !asked || asked.id !== id) return false;
       const key = x => `${x.t}|${x.id}|${x.kind}|${x.ids}`, hit = asked.legal.find(x => key(x) === key(a));

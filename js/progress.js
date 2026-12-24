@@ -14,6 +14,7 @@ import { VENUES, VENUE_BY_ID, TITLES, ACHIEVEMENTS } from './content.js';
 import { BACKS, SKINS } from './art/tiles-art.js';
 import { newHand, start, act, view } from './engine.js';
 import { waitsOf } from './score.js';
+import { handScore } from './coach-score.js';
 import { seenOf } from './hand.js';
 
 export const XP = { good: 3, ok: 2, minor: 1, bad: 0, hand: 10, clean: 8, star: 40, boss: 80, match: 15, drill: 4, tutorial: 60 };
@@ -53,13 +54,15 @@ const mark = (key, id) => { const s = data().seen, a = s[key] || (s[key] = []); 
 // ───── 牌桌 ─────
 export function onDecision(judge, ms = 0) {
   const d = data(), g = judge?.grade, fine = g === 'good' || g === 'ok';
+  if (judge?.trivial && fine) return { xp: 0, combo: d.combo || 0 };       // 選哪個都差不多：不算連擊也不中斷
   d.combo = fine ? (d.combo || 0) + 1 : 0;
   if (fine) statMax('bestCombo', d.combo);
   if (g === 'good') { stat('goodDecisions'); if (ms > 60000) stat('slowThink'); }
   return { xp: addXp((XP[g] || 0) + (fine && d.combo % 10 === 0 ? 5 : 0)), combo: d.combo };
 }
 
-export const avgOf = judges => judges?.length ? judges.reduce((a, j) => a + (j.score || 0), 0) / judges.length : null;
+/** 一局的決策分（只算真的有差別的決定；沒有就是 null） */
+export const avgOf = handScore;
 
 /** 用引擎重播一局：每步前呼叫 fn(s, i, entry)，回傳最後的 s。actions 損壞時停在能重播的地方 */
 export function replayHand(record, fn = () => {}, upto = Infinity) {

@@ -1,5 +1,5 @@
 // 進入點：載入存檔 → 掛牌面 sprite → 進標題（或網址 #畫面名）。window.__mj 為自動測試鉤子。
-import { boot, go, current, errors, report, toast } from './ui/app.js';
+import { boot, go, current, errors, report, toast, applyAudio } from './ui/app.js';
 import * as store from './store.js';
 import { mountSprite } from './art/tiles-art.js';
 import * as fx from './fx.js';
@@ -27,7 +27,8 @@ function applyPrefs() {
 async function init() {
   boot(); applyPrefs(); mountSprite();
   document.documentElement.dataset.debug = new URLSearchParams(location.search).get('debug') || '';
-  await store.open();
+  await store.open(); applyPrefs(); applyAudio();   // 進度可能剛從備援處接回來
+  if (!store.persistent()) toast('這個瀏覽器不讓存檔：可以玩，但關掉後進度不會留下', 5000);
   navigator.storage?.persist?.().catch(() => {});
   const want = location.hash.slice(1);
   // 牌桌上按重新整理：直接回到原本那一手

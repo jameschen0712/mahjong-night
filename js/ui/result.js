@@ -1,7 +1,8 @@
 // 局後結算、整場總結、重打比較。都畫在牌桌上的 [data-over] 圖層，不換頁。
 import { kindOf, nameOf } from '../tiles.js';
 import { waitsOf } from '../score.js';
-import { isLast, ranks, average } from '../game.js';
+import { isLast, ranks, matchAvg } from '../game.js';
+import { handScore } from '../coach-score.js';
 import { CHAR_BY_ID, VENUE_BY_ID, TIPS } from '../content.js';
 import { icon } from '../art/tiles-art.js';
 import * as fx from '../fx.js';
@@ -15,7 +16,7 @@ const nameOfSeat = (m, s) => s ? CHAR_BY_ID[m.seats[s - 1]]?.name || '對手' : 
 const avatar = (m, s, mood) => s ? `<span class="avatar">${pic(m.seats[s - 1], mood)}</span>` : `<span class="avatar me-av">${esc((data().name || '你').slice(0, 1))}</span>`;
 const GRADE = { good: '好棋', ok: '可以', minor: '小失誤', bad: '失誤' };
 export const gradeName = g => GRADE[g] || g;
-const words = n => n >= 90 ? '判斷很準' : n >= 78 ? '打得不錯' : n >= 62 ? '有幾手可以更好' : '回頭看看這幾手';
+const words = n => n >= 88 ? '判斷很準' : n >= 74 ? '打得不錯' : n >= 62 ? '有幾手可以更好' : '回頭看看這幾手';
 
 function handRow(m, s, win, cls = '') {
   const S = m.s, real = win && !win.flowerWin, base = real ? win.hand.slice() : S.hands[s].slice(); let last = '';
@@ -38,7 +39,7 @@ const missRow = (j, right) => `<div class="miss">${missTile(j.act)}<div><b>${esc
 
 export function handResult(over, m, { prog, animate = true, on }) {
   const r = m.last.result, S = m.s, mine = r.winners.find(w => w.seat === 0), lost = r.type === 'ron' && r.loser === 0;
-  const nm = s => esc(nameOfSeat(m, s)), avg = m.last.judges.length ? Math.round(average(m.last.judges.map(j => j.score))) : null, lists = [];
+  const nm = s => esc(nameOfSeat(m, s)), hs = handScore(m.last.judges), avg = hs == null ? null : Math.round(hs), lists = [];
   const wins = [...r.winners].sort((a, b) => (a.seat !== 0) - (b.seat !== 0)).map(w => {
     const top = Math.max(...w.pays.map(p => p.tai)), fromTxt = r.type === 'tsumo' ? '自摸，三家付' : `${nm(r.loser)}${r.robKong ? '加槓被搶' : w.flowerWin ? '亮出最後一張花' : '放槍'}`;
     const items = [...w.items, ...(w.seat === S.dealer ? r.dealerItems : [])], pd = w.seat !== S.dealer && w.pays.find(p => p.dealerTai);
@@ -54,7 +55,7 @@ export function handResult(over, m, { prog, animate = true, on }) {
   }).join('');
   const bad = worst(m.last.judges), retry = m.mode === 'retry';
   const review = `<section class="rw"><div class="hd2"><span>${avg == null ? '這局的決定' : words(avg)}</span>${avg == null ? '' : `<span class="chip ${avg >= 90 ? 'good' : avg >= 78 ? 'ok' : avg >= 62 ? 'minor' : 'bad'}">決策 ${avg} 分</span>`}</div>
-    ${bad.length ? bad.map(j => missRow(j, retry ? '<span></span>' : `<button class="btn small ghost press" data-retry="${j.step}" aria-label="從這裡重打">重打</button>`)).join('') : `<p class="muted">${avg == null ? '這局沒有輪到你做選擇。' : '這局沒有明顯失誤。輸贏看運氣，判斷是你的。'}</p>`}</section>`;
+    ${bad.length ? bad.map(j => missRow(j, retry ? '<span></span>' : `<button class="btn small ghost press" data-retry="${j.step}" aria-label="從這裡重打">重打</button>`)).join('') : `<p class="muted">${avg == null ? '這局沒有遇到有差別的選擇。' : '這局沒有明顯失誤。輸贏看運氣，判斷是你的。'}</p>`}</section>`;
   over.innerHTML = `<div class="over-in">${lost ? '<p class="chip bad" style="justify-self:start">你放槍了</p>' : ''}${wins}${head}${prog ? unlockHtml(prog) : ''}<section class="seats">${seats}</section>${review}</div>
     <div class="over-foot">${retry ? '' : `<button class="btn ghost press" data-a="leave">先離開</button>`}<button class="btn big main press" data-a="next">${retry ? '看比較' : isLast(m) ? '看整場成績' : '下一局'}${icon('next')}</button></div>`;
   over.hidden = false;
@@ -73,7 +74,7 @@ function unlockHtml(p) {
 }
 
 export function matchSummary(over, m, { final = {}, on }) {
-  const rk = ranks(m.points), me = rk[0], avg = m.scores.length ? Math.round(average(m.scores)) : 0, v = VENUE_BY_ID[m.venue], boss = m.mode === 'boss';
+  const rk = ranks(m.points), me = rk[0], avg = Math.round(matchAvg(m) ?? 0), v = VENUE_BY_ID[m.venue], boss = m.mode === 'boss';
   const bs = boss ? m.seats.indexOf(v.boss) + 1 : 0, beat = bs > 0 && m.points[0] > m.points[bs];
   const order = [0, 1, 2, 3].sort((a, b) => rk[a] - rk[b]), mk = final.marks, un = final.unlockedVenue && VENUE_BY_ID[final.unlockedVenue];
   const stars = mk ? `<div class="stars">${[['done', '打完'], ['score', `決策 ${v.targetScore} 分`], ['rank', '前兩名']].map(([k, l]) => `<i class="${mk[k] ? 'on' : ''}">${icon(mk[k] ? 'star' : 'starEmpty')}<small>${l}</small></i>`).join('')}</div>` : '';
@@ -94,7 +95,7 @@ const tip = () => { const a = TIPS[Math.floor(Math.random() * TIPS.length)]; ret
 
 /** 重打比較：old 為原牌譜 */
 export function retryCompare(over, m, old, { on, better, resumable }) {
-  const st = m.retry.step, av = x => x.length ? Math.round(average(x.map(j => j.score))) : null, b = m.last.judges, A = av(old.judges.filter(j => j.step >= st)), B = av(b);
+  const st = m.retry.step, av = x => { const h = handScore(x); return h == null ? null : Math.round(h); }, b = m.last.judges, A = av(old.judges.filter(j => j.step >= st)), B = av(b);
   const what = r => { const w = r.result.winners.find(x => x.seat === 0); return w ? (r.result.type === 'tsumo' ? '自摸 ' : '胡牌 ') + w.tai + ' 台' : r.result.type === 'exhaust' ? '流局' : r.result.loser === 0 ? '放槍' : '別人胡'; };
   over.innerHTML = `<div class="over-in"><section class="sum"><h2 class="rk" style="font-size:34px">${better ? '這次想得更清楚' : B != null && B === A ? '判斷一樣穩' : '換個打法試過了'}</h2><p class="muted">從同一手開始，只有你的選擇不同，後面的發展也會跟著改變。</p></section>
     <section class="rw"><div class="cmp2"><span>原本</span><span></span><span>這次</span><b class="num">${A ?? '－'}</b><span>決策分</span><b class="num ${better ? 'up' : ''}">${B ?? '－'}</b><b class="num">${signed(old.delta[0])}</b><span>點數</span><b class="num ${m.last.delta[0] > old.delta[0] ? 'up' : ''}">${signed(m.last.delta[0])}</b><strong>${what(old)}</strong><span>結果</span><strong>${what(m.last)}</strong></div></section>

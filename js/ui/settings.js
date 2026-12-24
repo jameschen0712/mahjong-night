@@ -45,7 +45,7 @@ export function mount(root) {
     },
     '[data-export]': exportFile, '[data-import]': () => root.querySelector('[data-file]').click(),
     '[data-clear]': async () => {
-      if (!await confirmBox('清除全部進度？', '等級、生涯、成就和牌譜都會不見，沒辦法復原。', '清除', '先不要')) return;
+      if (!await confirmBox('清除全部進度？', '等級、生涯、成就和牌譜都會不見，沒辦法復原。', '清除', '先不要', true)) return;
       try { await store.clearHands(); } catch (e) { report(e); }
       update(d => { for (const k in d) delete d[k]; Object.assign(d, structuredClone(store.DEFAULTS)); });
       applyAudio(); applyReduced(); toast('都清乾淨了'); go('title');

@@ -1,5 +1,6 @@
 // 牌桌畫面控制：把 game.js 的流程接到畫面、動畫、聲音與點擊。進入方式見 docs/INTEGRATION.md。
-import { createMatch, createGame, createRetry, ranks, average } from '../game.js';
+import { createMatch, createGame, createRetry, repair, ranks, matchAvg } from '../game.js';
+import { handScore } from '../coach-score.js';
 import { view as seatView } from '../engine.js';
 import { decide } from '../bot.js';
 import { kindOf, nameOf, WINDS } from '../tiles.js';
@@ -44,7 +45,7 @@ class Table {
       const x = data().retry; if (!x?.m?.s) { toast('重打的進度不見了'); go('title', {}, { replace: true }); return; }
       m = x.m; this.p = { ...x.p }; this.old = await getHand(m.retry.handId); if (this.dead) return;
       if (!this.old) { data().retry = null; save(); toast('找不到這局牌譜'); go('title', {}, { replace: true }); return; }
-    } else if (p.resume) { m = data().match; if (!m || !m.s) { toast('沒有進行中的牌局'); go('title', {}, { replace: true }); return; } }
+    } else if (p.resume) { m = data().match; if (!m || !m.s) { toast('沒有進行中的牌局'); go('title', {}, { replace: true }); return; } repair(m); }
     else if (p.mode === 'retry') {
       const rec = await getHand(p.retry.handId); if (this.dead) return;
       if (!rec) { toast('找不到這局牌譜'); back(); return; }
@@ -239,7 +240,7 @@ class Table {
   judged(j, ms) {
     if (this.dead) return; const r = this.retry ? { combo: 0 } : progress?.onDecision?.(j, ms) || { combo: 0 }; this.v.combo(r.combo); save();
     if (!this.set.coach || this.flash || this.m.s.phase === 'end') return;
-    if (j.grade === 'good') { if (r.combo >= 5 && r.combo % 5 === 0) { fx.combo(r.combo); audio.sfx('combo', { pitch: Math.min(8, r.combo / 5) }); } else audio.sfx('good', { gain: .45 }); }
+    if (j.grade === 'good') { if (!j.trivial && r.combo >= 5 && r.combo % 5 === 0) { fx.combo(r.combo); audio.sfx('combo', { pitch: Math.min(8, r.combo / 5) }); } else if (!j.trivial) audio.sfx('good', { gain: .45 }); }
     else if (j.grade !== 'ok') { const b = actionText(j.best, null), f = this.fb = { ...j, short: j.title || (b ? `${b}會更好` : '還有更好的選擇') }; if (j.grade === 'bad') audio.sfx('bad', { gain: .5 }); this.msg(); this.later(5000, () => { if (this.fb === f) { this.fb = null; this.msg(); } }); }
   }
 
@@ -348,7 +349,7 @@ class Table {
     fx.skip(); o.hidden = true; o.innerHTML = ''; o.onclick = null;
     if (this.g.next()) return;
     const v = VENUE_BY_ID[m.venue], b = m.mode === 'boss' ? m.seats.indexOf(v?.boss) + 1 : 0;
-    try { m.final = progress?.onMatch?.({ mode: m.mode, venue: m.venue, points: m.points[0], rank: ranks(m.points)[0], avgScore: average(m.scores), bossBeaten: b > 0 && m.points[0] > m.points[b] }) || {}; } catch (e) { report(e); m.final = {}; }
+    try { m.final = progress?.onMatch?.({ mode: m.mode, venue: m.venue, points: m.points[0], rank: ranks(m.points)[0], avgScore: matchAvg(m) ?? 0, bossBeaten: b > 0 && m.points[0] > m.points[b] }) || {}; } catch (e) { report(e); m.final = {}; }
     save(); this.summary();
   }
   summary() {
@@ -361,7 +362,7 @@ class Table {
     } });
   }
   compare() {
-    const m = this.m, avg = a => a.length ? average(a.map(j => j.score)) : undefined;
+    const m = this.m, avg = a => handScore(a) ?? undefined;
     if (!m.cmp) { try { m.cmp = progress?.onRetry?.({ before: avg(this.old.judges.filter(j => j.step >= m.retry.step)), after: avg(m.last.judges) }) || {}; } catch (e) { report(e); m.cmp = {}; } this.keep(); }
     const r = m.cmp;
     fx.skip(); const resumable = !!(this.p.resumeAfter && data().match);
