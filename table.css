@@ -9,9 +9,9 @@
 /* 背景：直式上緣露出場景，牌桌從對家身前開始 */
 .tb-scene, .tb-thumb, .tb-cloth, .tb-amb, .tb-tap { position: absolute; pointer-events: none; }
 .tb-scene { inset: 0; display: none; } .tb-thumb { left: 0; right: 0; top: 0; height: calc(var(--midy) + 24px); overflow: hidden; }
-.tb-thumb svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .tb-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 14, 26, .78), rgba(14, 14, 26, .3) 60%, rgba(14, 14, 26, .55)); }
+.tb-thumb img { object-fit: cover; position: absolute; left: 0; top: 0; width: 100%; height: 100%; } .tb-thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 14, 26, .78), rgba(14, 14, 26, .3) 60%, rgba(14, 14, 26, .55)); }
 .tb-cloth { left: -7px; right: -7px; top: calc(var(--midy) - 14px); bottom: -14px; box-shadow: 0 -5px 0 #1a1420; }
-.tb-cloth svg { width: 100%; height: 100%; display: block; }
+.tb-cloth img { width: 100%; height: 100%; display: block; }
 .tb-amb { inset: 0; width: 100%; height: 100%; opacity: .5; }
 .tb-tap { inset: 0; pointer-events: auto; }
 .wide .tb-scene { display: block; } .wide .tb-scene::after { content: ""; position: absolute; inset: 0; background: rgba(12, 12, 24, .5); } .wide .tb-thumb { display: none; }
@@ -169,3 +169,11 @@ body:has(.screen-table) #toast { bottom: auto; top: calc(var(--sat) + 54px); }
 .hand:has(.drag) { z-index: 9; }
 @media (min-aspect-ratio: 1/1) { .over .fx-tai { grid-template-columns: 1fr 1fr; } }
 .onerow:not(.wide) .mine .t.k4 { top: calc(var(--mw) * -.22); } .onerow:not(.wide) .mine :is(.kong, .ankong, .addkong) { margin-top: calc(var(--mw) * .22); }
+/* 選項很多時（多種吃法＋碰）：字在上、牌在下，窄螢幕也能排成一列 */
+.tb:not(.wide) .ab.tight { gap: 6px; } .tb:not(.wide) .ab.tight .opts { gap: 5px; }
+.tb:not(.wide) .ab.tight .btn { flex-direction: column; gap: 1px; min-height: 52px; padding: 2px 5px 7px; font-size: 14px; line-height: 1.1; } .tb:not(.wide) .ab.tight .btn .t { width: 19px; height: 25.3px; } .tb:not(.wide) .ab.tight .pong, .tb:not(.wide) .ab.tight .kong { min-width: 46px; }
+.tb:not(.wide) .ab.tight .no { width: 58px; font-size: 18px; } .tb:not(.wide) .ab.tight .no.sure { font-size: 14px; } .tb:not(.wide) .ab.tight .win { min-width: 64px; font-size: 24px; }
+@media (min-width: 390px) { .tb:not(.wide) .ab.tight .btn .t { width: 21px; height: 28px; } }
+/* 靜態底圖各自成層，動畫時不用重畫 */
+.tb-scene img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.tb-scene, .tb-thumb, .tb-cloth, .mid, .hand, .sp { will-change: transform; }

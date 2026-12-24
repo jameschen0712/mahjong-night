@@ -21,16 +21,24 @@ export function mount(root) {
   const canTap = (st, id) => !solved && (st.action.type === 'tapTile' || st.action.type === 'discard') && id != null;
   const good = (st, id) => st.action.type === 'tapTile' ? st.action.kinds.includes(kindOf(id)) : st.action.type === 'discard' && st.action.ids.some(x => kindOf(x) === kindOf(id));
 
+  /** 做對之後的樣子：打出的牌進牌河、碰吃的牌攤開，讓人看到自己做了什麼 */
+  function after(st) {
+    const a = st.action, ids = a.ids || [], rest = st.hand.filter(x => !ids.includes(x));
+    if (a.type === 'discard') return { ...st, hand: st.drawn == null ? rest : [...rest, st.drawn], drawn: null, rivers: st.rivers.map((x, k) => k ? x : [...x, ids[0]]), fresh: ids[0] };
+    if (a.type === 'pong' || a.type === 'chi') return { ...st, hand: rest, offer: null, melds: [...st.melds, { type: a.type, tiles: sortIds([...ids, st.offer.id]), fresh: true }] };
+    if (a.type === 'tsumo') return { ...st, hand: [...st.hand, st.drawn], drawn: null, won: st.drawn };
+    return st;
+  }
   function deskHtml(st) {
-    if (st.showcase && st.id !== 'defense') return st.flowers ? `<div class="tu-show"><small>花牌</small>${tiles(st.flowers, { w: 34 })}</div>` : '';
+    if (st.showcase) return st.flowers ? `<div class="tu-show"><small>花牌</small>${tiles(st.flowers, { w: 34 })}</div>` : '';
     const r = (st.rivers || [[], [], [], []]).map((x, k) => st.offer?.from === k ? [...x, st.offer.id] : x);
-    const col = k => `<div class="tu-r tr${k} ${st.offer?.from === k ? 'hot' : ''}"><small>${POS[k]}</small>${tiles(r[k], { w: 30, cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : '' })}</div>`;
+    const col = k => `<div class="tu-r tr${k} ${st.offer?.from === k ? 'hot' : ''}"><small>${POS[k]}</small>${tiles(r[k], { w: r[k].length > 4 ? 22 : 30, cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : id === st.fresh ? 'fresh' : '' })}</div>`;
     return `<div class="tu-table ${st.target === 'river' ? 'focus' : ''}">${[2, 3, 1, 0].map(col).join('')}</div>`;
   }
   function handHtml(st) {
-    const tag = 'button', cls = id => `${solved && good(st, id) && st.action.type === 'tapTile' ? 'win' : ''}`;
+    const tag = 'button', cls = id => `${solved && good(st, id) && st.action.type === 'tapTile' || id === st.won ? 'win' : ''}`;
     const row = (ids, o = {}) => tiles(ids, { w: 'var(--tuw)', tag, cls, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}`, ...o });
-    const melds = (st.melds || []).length ? `<div class="tu-melds">${st.melds.map(m => `<span><small>${m.type === 'chi' ? '吃' : '碰'}</small>${tiles(m.tiles, { w: 32, wrap: 'tight' })}</span>`).join('')}</div>` : '';
+    const melds = (st.melds || []).length ? `<div class="tu-melds">${st.melds.map(m => `<span class="${m.fresh ? 'fresh' : ''}"><small>${m.type === 'chi' ? '吃' : '碰'}</small>${tiles(m.tiles, { w: 32, wrap: 'tight' })}</span>`).join('')}</div>` : '';
     if (st.groups) return `<div class="tu-groups">${st.groups.map(g => `<span>${row(g, { wrap: 'tight' })}</span>`).join('')}</div>`;
     const all = sortIds(st.hand); if (st.drawn != null) all.push(st.drawn);
     return `${melds}${tiles(all, { ...handFit(all.length), tag, wrap: 'hand-fit tu-row', cls: (id, n) => `${cls(id)} ${id === st.drawn && n === all.length - 1 ? 'drawn' : ''}`, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}` })}`;
@@ -38,16 +46,15 @@ export function mount(root) {
   function actHtml(st) {
     if (solved) return `<button class="btn main big wide press" data-next>${i === TUTORIAL.length - 1 ? '學會了' : '下一步'}${icon('next')}</button>`;
     const t = st.action.type;
-    if (t === 'next') return `<button class="btn main big wide press" data-do>${'我知道了'}${icon('next')}</button>`;
     if (t === 'pong' || t === 'chi') return `<div class="row"><button class="btn big press" data-no>過</button><button class="btn cyan big press tu-claim" data-do>${t === 'pong' ? '碰' : '吃'}${tiles(sortIds([...st.action.ids, st.offer.id]), { w: 24, wrap: 'tight' })}</button></div>`;
     if (t === 'tsumo') return `<button class="btn red big wide press" data-do>自摸</button>`;
-    if (t === 'pickWaits') return `<div class="tu-pick">${st.choices.map(k => `<button class="tu-c press ${picked.has(k) ? 'on' : ''}" data-c="${k}" aria-pressed="${picked.has(k)}" aria-label="${nameOf(k)}">${tileFace(k)}</button>`).join('')}</div><button class="btn main big wide press" data-ok ${picked.size ? '' : 'disabled'}>選好了</button>`;
-    return `<p class="tu-tip">${icon('hint')}${t === 'discard' ? '點一張手牌打出去' : '點一下牌'}</p>`;
+    if (t === 'pickWaits') return `<p class="tu-ask">${esc(st.task)}</p><div class="tu-pick">${st.choices.map(k => `<button class="tu-c press ${picked.has(k) ? 'on' : ''}" data-c="${k}" aria-pressed="${picked.has(k)}" aria-label="${nameOf(k)}">${tileFace(k)}</button>`).join('')}</div><button class="btn main big wide press" data-ok ${picked.size ? '' : 'disabled'}>選好了</button>`;
+    return `<p class="tu-tip">${icon('hint')}${esc(st.task)}</p>`;
   }
   function paint() {
-    const st = TUTORIAL[i];
-    desk.innerHTML = deskHtml(st); hand.innerHTML = handHtml(st); hand.className = `tu-hand ${st.groups || st.showcase && st.id !== 'defense' ? 'show' : ''} ${solved ? '' : ['tapTile', 'discard'].includes(st.action.type) ? 'live' : ''}`; actEl.innerHTML = actHtml(st);
-    root.classList.toggle('lone', !!st.showcase && st.id !== 'defense');
+    const st = solved ? after(TUTORIAL[i]) : TUTORIAL[i];
+    desk.innerHTML = deskHtml(st); hand.innerHTML = handHtml(st); hand.className = `tu-hand ${st.groups || st.showcase ? 'show' : ''} ${solved ? '' : ['tapTile', 'discard'].includes(st.action.type) ? 'live' : ''}`; actEl.innerHTML = actHtml(st);
+    root.classList.toggle('lone', !!st.showcase);
     $('[data-n]').textContent = `${i + 1}/${TUTORIAL.length}`;
     root.querySelectorAll('.tu-prog i').forEach((e, k) => { e.className = k < i || (k === i && solved) ? 'on' : k === i ? 'now' : ''; });
   }
@@ -67,7 +74,7 @@ export function mount(root) {
   on(root, {
     '[data-quit]': async () => { if (i > 0 && i < TUTORIAL.length - 1 && !data().tutorialDone && !await confirmBox('先離開教學？', '下次可以從首頁或「規則」再進來。', '離開', '繼續學')) return; if (!dead) go('title'); },
     '[data-next]': () => i === TUTORIAL.length - 1 ? finish() : step(i + 1),
-    '[data-do]': () => { if (TUTORIAL[i].action.type === 'next') finish(); else win(); },
+    '[data-do]': win,
     '[data-no]': b => miss(b),
     '[data-c]': b => { const k = +b.dataset.c; picked.has(k) ? picked.delete(k) : picked.add(k); audio.sfx('sort'); actEl.innerHTML = actHtml(TUTORIAL[i]); },
     '[data-ok]': b => { const w = TUTORIAL[i].action.kinds; if (w.length === picked.size && w.every(k => picked.has(k))) win(); else miss(b); },

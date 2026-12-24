@@ -9,7 +9,7 @@
 //   ui（全部可省略；回傳 Promise 會被等待，但每一步都有上限時間，卡住就放行）：
 //     events(evs, s, by) 播動畫   think(seat, s) 電腦思考的停頓   ask({id, legal, s}) 輪到玩家   answered(action) 玩家已決定
 //     judged(judge, ms)   handEnd(record, m)   save(m)   error(e)
-//   brain：{decide(view,legal,opt), judge(view,legal,action)}（judge 可為 null）
+//   brain：{decide(view,legal,{style,level,random,seed}), judge(view,legal,action)}（可回傳 Promise；judge 可為 null）
 //   g.run() 開始或繼續；g.submit(askId, action) → 是否接受；g.next() 下一局（回傳 false 表示整場結束）；g.stop()；g.pause(bool)
 // 保險絲：電腦決策丟錯或不合法 → 用安全預設動作；askId 每次遞增，過期或重複的點擊一律無效。
 import { newHand, start, legal, act, pending, view, nextHand } from './engine.js';
@@ -32,7 +32,7 @@ export function createMatch({ mode = 'free', venue = 'yard', seats, players, han
 function deal(m) {
   m.handNo++;
   m.params = { ...m.next, seed: mix(m.seed, m.handNo), opts: { ...m.opts } };
-  m.s = newHand(m.params); m.id = uid(m.params.seed); m.judges = []; m.hands0 = null; m.status = 'hand';
+  m.s = newHand(m.params); m.id = uid(m.params.seed); m.judges = []; m.auto = []; m.hands0 = null; m.status = 'hand';
 }
 export function createRetry(rec, step, players) {
   const s = newHand(rec.params); start(s);
@@ -72,6 +72,7 @@ export function createGame(m, ui = {}, brain = {}) {
     if (!p || typeof p.then !== 'function') return null;
     return new Promise(ok => { const t = setTimeout(ok, cap); p.then(() => { clearTimeout(t); ok(); }, e => { clearTimeout(t); oops(e); ok(); }); });
   };
+  const capped = (p, ms) => !p || typeof p.then !== 'function' ? p : new Promise((ok, no) => { const t = setTimeout(() => ok(null), ms); p.then(x => { clearTimeout(t); ok(x); }, e => { clearTimeout(t); no(e); }); });
   const save = () => { try { ui.save?.(m); } catch (e) { oops(e); } };
   const gate = async () => { while (held && !dead) await held.p; };
 
@@ -81,29 +82,43 @@ export function createGame(m, ui = {}, brain = {}) {
     save();
     return ev;
   }
-  function botAction(seat) {
+  async function botAction(seat) {
     const s = m.s, l = legal(s, seat);
     if (l.length === 1) return l[0];
     // 亂數由（種子、步數、座位）決定，重新載入後電腦的選擇不會改變
-    const random = rng(mix(mix(m.params.seed, s.log.length), seat + 11)), p = m.players?.[seat] || {};
-    try { return brain.decide?.(view(s, seat), l, { style: p.style, level: p.level, random }) || safeAction(s, seat); } catch (e) { oops(e); return safeAction(s, seat); }
+    const seed = mix(mix(m.params.seed, s.log.length), seat + 11), p = m.players?.[seat] || {};
+    try { return await capped(brain.decide?.(view(s, seat), l, { style: p.style, level: p.level, random: rng(seed), seed }), CAP_THINK) || safeAction(s, seat); } catch (e) { oops(e); return safeAction(s, seat); }
   }
+  const typeOf = (v, a) => a.t === 'discard' ? 'discard' : v.phase === 'claim' || a.t === 'tsumo' ? 'claim' : 'kong';
+  // 評分：吃碰槓胡過與出牌都評。在背景算，算完再寫進牌譜
   function judge(v, l, a, step, ms) {
     if (!brain.judge || l.length < 2) return;
-    judging = judging.then(() => new Promise(ok => setTimeout(ok, 0))).then(() => {
-      if (dead && m.status !== 'hand') return;
-      const r = brain.judge(v, l, a); if (!r || !r.grade) return;
-      const j = { type: a.t === 'discard' ? 'discard' : v.phase === 'claim' ? 'claim' : 'kong', ...r, step, act: a };
-      m.judges.push(j); save();
+    judging = judging.then(async () => {
+      if (m.status !== 'hand') return;
+      const r = await capped(brain.judge(v, l, a), CAP_THINK); if (!r?.grade || m.status !== 'hand' || m.judges.some(j => j.step === step)) return;
+      const j = { ...r, type: typeOf(v, a), step, act: a };
+      m.judges.push(j); m.judges.sort((x, y) => x.step - y.step); save();
       if (!dead) ui.judged?.(j, ms);
     }).catch(oops);
+  }
+  // 中途關掉重開時可能漏評的決定，局末補上
+  async function fillJudges() {
+    if (!brain.judge) return;
+    const from = m.retry?.step || 0, have = new Set(m.judges.map(j => j.step)), skip = new Set(m.auto), log = m.s.log;
+    if (!log.some((x, i) => x.seat === 0 && i >= from && !have.has(i) && !skip.has(i))) return;
+    const s = newHand(m.params); start(s);
+    for (let i = 0; i < log.length; i++) {
+      if (log[i].seat === 0 && i >= from && !have.has(i) && !skip.has(i)) judge(view(s, 0), legal(s, 0), log[i].action, i, 0);
+      act(s, log[i].seat, log[i].action);
+    }
+    await capped(judging, CAP_THINK);
   }
   async function askHuman() {
     const s = m.s, l = legal(s, 0);
     // 別家已經要做優先權更高的動作時，不必再問
     if (s.phase === 'claim') {
       const top = Math.max(...s.resp.map((r, i) => i && r ? RANK[r.t] : 0)), mine = Math.max(...l.map(a => RANK[a.t]));
-      if (mine < 3 && top >= mine && top > 0) return perform(0, { t: 'pass' });
+      if (mine < 3 && top >= mine && top > 0) { (m.auto ||= []).push(s.log.length); return perform(0, { t: 'pass' }); }
     }
     const id = ++askId, t0 = Date.now(), v = view(s, 0), step = s.log.length;
     const a = await new Promise(ok => {
@@ -117,7 +132,7 @@ export function createGame(m, ui = {}, brain = {}) {
     return ev;
   }
   async function endHand() {
-    await judging;
+    await capped(judging, CAP_THINK); try { await fillJudges(); } catch (e) { oops(e); }
     if (dead || m.status !== 'hand') return;
     const s = m.s, r = s.result;
     m.points = m.points.map((p, i) => p + r.delta[i]);
@@ -145,9 +160,10 @@ export function createGame(m, ui = {}, brain = {}) {
       const p = pending(s), seat = p.find(x => x !== 0) ?? 0;   // 電腦先在心裡決定，再問玩家，畫面上不透露誰在考慮
       let ev;
       if (seat) {
-        const a = botAction(seat);
+        const thinking = botAction(seat);   // 與停頓同時進行，不多花時間
         // 只有輪到出牌、或真的要叫牌時才停頓；「過」不停頓，避免洩漏誰有牌可叫
         if (s.phase === 'turn' && ui.think) { await wait(() => ui.think(seat, s), CAP_THINK); await gate(); if (dead) return; }
+        const a = await thinking; if (dead) return;
         ev = perform(seat, a);
       } else {
         ev = await askHuman();

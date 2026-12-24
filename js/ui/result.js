@@ -27,9 +27,14 @@ function waitText(m, s) {
   const S = m.s, h = S.hands[s]; if (h.length % 3 !== 1) return '';
   const w = waitsOf(h, S.melds[s]); return w.length ? '聽 ' + w.slice(0, 6).map(nameOf).join('、') + (w.length > 6 ? ' 等' : '') : '還沒聽牌';
 }
-export const worst = js => js.filter(j => j.grade === 'bad' || j.grade === 'minor').sort((a, b) => a.score - b.score || a.step - b.step).slice(0, 3);
+/** 最值得看的 1–3 種失誤：同一類（tag）只留損失最大的那次，並記次數 */
+export function worst(js) {
+  const g = new Map(), cost = j => j.loss ?? 100 - j.score;
+  for (const j of js) if (j.grade === 'bad' || j.grade === 'minor') { const k = j.tag || j.title || j.why, x = g.get(k); if (!x) g.set(k, { ...j, n: 1 }); else { const n = x.n + 1; g.set(k, cost(j) > cost(x) ? { ...j, n } : Object.assign(x, { n })); } }
+  return [...g.values()].sort((a, b) => cost(b) - cost(a) || a.step - b.step).slice(0, 3);
+}
 const missTile = a => a && a.id != null ? t(a.id) : a?.kind != null ? tk(a.kind) : '<span></span>';
-const missRow = (j, right) => `<div class="miss">${missTile(j.act)}<div><b>${esc(j.title || actionText(j.act))}</b> <span class="chip ${j.grade}">${gradeName(j.grade)}</span><p>${esc(j.why || '')}</p></div>${right}</div>`;
+const missRow = (j, right) => `<div class="miss">${missTile(j.act)}<div><b>${esc(j.title || actionText(j.act))}</b> <span class="chip ${j.grade}">${gradeName(j.grade)}</span>${j.n > 1 ? ` <span class="chip">同類 ${j.n} 次</span>` : ''}<p>${esc(j.why || '')}</p></div>${right}</div>`;
 
 export function handResult(over, m, { prog, animate = true, on }) {
   const r = m.last.result, S = m.s, mine = r.winners.find(w => w.seat === 0), lost = r.type === 'ron' && r.loser === 0;

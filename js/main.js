@@ -30,7 +30,12 @@ async function init() {
   await store.open();
   navigator.storage?.persist?.().catch(() => {});
   const want = location.hash.slice(1);
-  await go(want && want !== 'title' ? want : 'title');
+  // 牌桌上按重新整理：直接回到原本那一手
+  let live = ''; try { live = sessionStorage.getItem('mj-table') || ''; } catch { /* 無痕模式 */ }
+  const d = store.data();
+  if (!want && live === 'retry' && d.retry?.m) await go('table', { mode: 'retry', resume: true });
+  else if (!want && live === 'match' && d.match?.s) await go('table', { resume: true });
+  else { if (d.retry) d.retry = null; await go(want && want !== 'title' ? want : 'title'); }
   if (!current()) { toast('首頁還沒準備好，先開一桌'); await go('table', { mode: 'free' }); }
 }
 init().catch(e => { report(e); toast('啟動時出了點狀況，請重新整理'); });

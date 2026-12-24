@@ -1,6 +1,6 @@
 // 電腦對戰場。用法：
 //   node tools/arena.mjs duel hard:balanced mid:balanced [局數=400] [seed]   2 對 2，同牌牆換位各打一次
-//        選手可加參數微調，例：hard:balanced:risk=1.5,wide=4
+//        選手可加參數微調，例：hard:balanced:risk=1.5,wide=4；coach＝每步照教練 best 打
 //   node tools/arena.mjs table hard [局數]        五種風格的吃碰率、放槍率、胡牌率、平均台數（每桌混坐）
 //   node tools/arena.mjs fit [局數] [level]        蒐集自我對局資料，擬合聽牌／放槍機率
 //   node tools/arena.mjs speed                     單次決策耗時
@@ -9,6 +9,7 @@ import * as BE from '../js/bot-eval.js';
 import { decide, paramsFor } from '../js/bot.js';
 import { rng, kindOf, counts } from '../js/tiles.js';
 import { waits } from '../js/hand.js';
+import { advise } from '../js/coach.js';
 
 export const botOf = (level, style) => (v, l, r) => decide(v, l, { level, style, random: r });
 /** 打一局；seats＝4 個 (view, legal, random)→action。hook 可觀察真實狀態（只供統計） */
@@ -126,7 +127,7 @@ function speed() {
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const [cmd, a, b, c, d] = process.argv.slice(2);
-  if (cmd === 'duel') { const p = x => { const [L, st, extra] = x.split(':'); if (!extra) return botOf(L, st); const P = { ...paramsFor(st, L), ...Object.fromEntries(extra.split(',').map(y => { const [k, v] = y.split('='); return [k, +v]; })) }; return (v, l) => l.find(q => q.t === 'tsumo' || q.t === 'ron') || BE.evaluate(v, l, P).options[0].action; }; const r = duel(p(a), p(b), +(c || 400), +(d || 1)); console.log(`${a} 對 ${b}：每人每局 ${r.m.toFixed(1)} ± ${r.se.toFixed(1)}（${(r.m / r.se).toFixed(1)}σ）胡 ${r.A}/${r.B} 放槍 ${r.la}/${r.lb} 共 ${r.hands} 局 ${r.sec.toFixed(0)} 秒`); }
+  if (cmd === 'duel') { const p = x => { const [L, st, extra] = x.split(':'); if (L === 'coach') return (v, l) => l.length < 2 ? l[0] : advise(v, l).best; if (!extra) return botOf(L, st); const P = { ...paramsFor(st, L), ...Object.fromEntries(extra.split(',').map(y => { const [k, v] = y.split('='); return [k, +v]; })) }; return (v, l) => l.find(q => q.t === 'tsumo' || q.t === 'ron') || BE.evaluate(v, l, P).options[0].action; }; const r = duel(p(a), p(b), +(c || 400), +(d || 1)); console.log(`${a} 對 ${b}：每人每局 ${r.m.toFixed(1)} ± ${r.se.toFixed(1)}（${(r.m / r.se).toFixed(1)}σ）胡 ${r.A}/${r.B} 放槍 ${r.la}/${r.lb} 共 ${r.hands} 局 ${r.sec.toFixed(0)} 秒`); }
   else if (cmd === 'table') table(a || 'hard', +(b || 1000), +(c || 1));
   else if (cmd === 'fit') fit(+(a || 500), b || 'mid');
   else if (cmd === 'calib') calib(+(a || 500), b || 'hard');

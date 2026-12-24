@@ -7,13 +7,15 @@ import { icon, on, pts, when, charName, MODE, tiles } from './pagekit.js';
 import * as audio from '../audio.js';
 
 export const isMiss = j => j.grade === 'minor' || j.grade === 'bad';
+/** 台數含莊家台，和結算頁一致 */
+export const fullTai = w => (w?.tai ?? 0) + (w?.dealerTai || 0);
 /** 這局對玩家來說的結果：[字, 樣式, 說明] */
 export function outcome(h) {
   const r = h.result || {}, w = (r.winners || []).find(x => x.seat === 0), who = r.winners?.[0] ? charName(h.seats?.[r.winners[0].seat - 1]) : '';
-  if (w) return r.type === 'tsumo' ? ['自摸', 'win', `${w.tai} 台`] : ['胡', 'win', `${w.tai} 台`];
+  if (w) return r.type === 'tsumo' ? ['自摸', 'win', `${fullTai(w)} 台`] : ['胡', 'win', `${fullTai(w)} 台`];
   if (r.type === 'exhaust') return ['流局', 'even', '沒有人胡'];
-  if (r.type === 'ron' && r.loser === 0) return ['放槍', 'lose', `${who}胡 ${r.winners[0].tai} 台`];
-  return r.type === 'tsumo' ? ['被自摸', 'lose', `${who} ${r.winners[0].tai} 台`] : ['旁觀', 'even', `${who}胡 ${r.winners?.[0]?.tai ?? 0} 台`];
+  if (r.type === 'ron' && r.loser === 0) return ['放槍', 'lose', `${who}胡 ${fullTai(r.winners[0])} 台`];
+  return r.type === 'tsumo' ? ['被自摸', 'lose', `${who} ${fullTai(r.winners[0])} 台`] : ['旁觀', 'even', `${who}胡 ${fullTai(r.winners?.[0])} 台`];
 }
 const FILTER = [['all', '全部', () => true], ['miss', '有失誤', h => h.judges?.some(isMiss)], ['win', '有胡', h => outcome(h)[1] === 'win'], ['gun', '放槍', h => outcome(h)[0] === '放槍']];
 let last = 'all';

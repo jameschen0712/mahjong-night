@@ -9,7 +9,7 @@ import * as fx from '../fx.js';
 
 const KINDS = [['mix', '混合'], ['discard', '何切'], ['wait', '聽牌'], ['tai', '算台'], ['defense', '防守']];
 const REAL = ['discard', 'wait', 'tai', 'defense'];
-const TIP = { discard: '點一下你想打的牌', wait: '選出全部聽的牌', tai: '點一下台數', defense: '點一下最安全的牌' };
+const TIP = { discard: '從亮著的牌裡，點一張打出去', wait: '選出全部聽的牌', tai: '點一下台數', defense: '從亮著的牌裡，點最安全的一張' };
 const POS = ['你', '下家', '對家', '上家'];
 export function mount(root, { kind, leaks } = {}) {
   let cur = KINDS.some(k => k[0] === kind) ? kind : 'mix', q = null, done = false, picked = new Set(), dead = false, t0 = 0, tick = 0, spare = null, turn = Math.random() * 4 | 0, run = 0, askNo = 0;
@@ -48,11 +48,11 @@ export function mount(root, { kind, leaks } = {}) {
     const ts = q.options.map(tileOf).filter(t => t != null);
     q.byHand = (q.kind === 'discard' || q.kind === 'defense') && !q.multi && ts.length === q.options.length && ts.every(t => q.hand.some(id => (q.optKind ? kindOf(id) === t : id === t)));
     paint(); root.scrollTop = 0; t0 = Date.now();
-    if (timed()) { const sec = q.seconds || 30, bar = $('.dr-time i'); $('.dr-time').classList.remove('hurry'); bar.style.transform = 'scaleX(1)'; tick = setInterval(() => { const l = 1 - (Date.now() - t0) / sec / 1000; if (document.hidden) { t0 += 250; return; } bar.style.transform = `scaleX(${Math.max(0, l)})`; if (l < .25) $('.dr-time').classList.add('hurry'); if (l <= 0) { audio.sfx('timeup'); answer(null); } }, 250); }
+    if (timed()) { const sec = (q.seconds || 30) * (q.level <= 2 ? 2 : 1), bar = $('.dr-time i'); $('.dr-time').classList.remove('hurry'); bar.style.transform = 'scaleX(1)'; tick = setInterval(() => { const l = 1 - (Date.now() - t0) / sec / 1000; if (document.hidden) { t0 += 250; return; } bar.style.transform = `scaleX(${Math.max(0, l)})`; if (l < .25) $('.dr-time').classList.add('hurry'); if (l <= 0) { audio.sfx('timeup'); answer(null); } }, 250); }
   }
   function info() {
     const def = q.kind === 'defense', i = def ? { left: q.info?.left } : q.info || {}, list = [i.roundWind != null && `${WINDS[i.roundWind]}風圈`, i.seatWind != null && `你是${WINDS[i.seatWind]}風`, i.isDealer && '你當莊', i.streak ? `連莊 ${i.streak} 次` : '', i.tsumo === true ? '自摸' : i.tsumo === false ? '別人放槍' : '', i.left != null && `剩 ${i.left} 張`, ...(i.tags || [])].filter(Boolean);
-    return `<div class="line"><span class="chip dr-lv">難度 ${'●'.repeat(q.level)}${'○'.repeat(5 - q.level)}</span>${list.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>`;
+    return `<div class="line"><span class="chip dr-lv">難度 ${q.level}</span>${list.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>`;
   }
   const mine = () => Array.isArray(q.melds?.[0]) ? q.melds[0] : (q.melds || []).filter(m => m && m.tiles);
   function table() {
@@ -72,9 +72,17 @@ export function mount(root, { kind, leaks } = {}) {
     };
     const opts = q.byHand ? '' : `<div class="dr-opts">${q.options.map(o => { const t = tileOf(o), k = t == null ? null : q.optKind ? t : kindOf(t); return `<button class="dr-o ${k == null ? 'ow' : 'ot'} ${picked.has(o.id) && !done ? 'on' : ''} ${done && right.has(o.id) ? 'right' : ''} ${done && picked.has(o.id) ? 'picked' : ''}" data-o="${esc(o.id)}" ${done ? 'disabled' : ''} aria-pressed="${picked.has(o.id)}" aria-label="${esc(o.label || nameOf(k))}">${k == null ? esc(o.label) : tileFace(k)}</button>`; }).join('')}</div>`;
     main.innerHTML = `<div class="dr-q"><h2>${esc(q.prompt || q.title)}</h2>${info()}</div>${table()}
-      <div class="dr-hand">${mine().length ? `<div class="melds">${meldsHtml(mine(), 30)}</div>` : ''}${tiles(hand, { ...handFit(hand.length), tag: 'button', cls, attr: id => `aria-label="${nameOf(kindOf(id))}" ${hot && optFor(id) ? '' : 'disabled'}` })}${q.flowers?.length ? tiles(q.flowers.flat(), { w: 28 }) : ''}</div>${opts}`;
-    foot.innerHTML = done ? `<div class="dr-ans ${res.ok ? '' : 'no'}" role="status"><b>${res.ok ? ['答對了', '沒錯', '漂亮', '就是這樣'][turn % 4] : res.late ? '時間到' : '差一點'}</b><p>${esc(q.explain || '')}</p></div><button class="btn main big wide press" data-next>下一題${icon('next')}</button>`
+      <div class="dr-hand">${mine().length ? `<div class="melds">${meldsHtml(mine(), 30)}</div>` : ''}${tiles(hand, { ...handFit(hand.length), tag: 'button', cls, attr: id => `aria-label="${nameOf(kindOf(id))}" ${hot ? '' : 'disabled'}` })}${q.flowers?.length ? tiles(q.flowers.flat(), { w: 28 }) : ''}</div>${opts}`;
+    foot.innerHTML = done ? `<div class="dr-ans ${res.ok ? '' : 'no'}" role="status"><b>${res.ok ? ['答對了', '沒錯', '漂亮', '就是這樣'][turn % 4] : res.late ? '時間到' : q.multi && q.answer.some(a => picked.has(a)) ? '差一點' : '再看一次'}</b><p>${esc(why(res.ok))}</p></div><button class="btn main big wide press" data-next>下一題${icon('next')}</button>`
       : q.multi ? `<button class="btn main big wide press" data-ok ${picked.size ? '' : 'disabled'}>${picked.size ? `就這 ${picked.size} 種` : TIP[q.kind] || '選好再確認'}</button>` : `<p class="dr-tip">${TIP[q.kind] || '選一個答案'}</p>`;
+  }
+  /** 答錯時講「你選的那個」為什麼不對，不只講正解 */
+  function why(ok) {
+    const o = !ok && !q.multi && q.options.find(x => picked.has(x.id));
+    if (o?.note) return q.lead + o.note;
+    if (!q.multi || ok || !picked.size) return q.explain || '';
+    const names = l => l.map(k => nameOf(+k)).join('、'), miss = q.answer.filter(a => !picked.has(a)), more = [...picked].filter(a => !q.answer.includes(a));
+    return `${miss.length ? `漏了${names(miss)}。` : ''}${more.length ? `${names(more)}不能胡。` : ''}${q.explain || ''}`;
   }
   function answer(id) {
     if (done || !q) return;
@@ -93,7 +101,7 @@ export function mount(root, { kind, leaks } = {}) {
     '[data-timer]': () => { update(d => { d.settings.drillTimer = !timed(); }); timerBtn(); if (!timed()) clearInterval(tick); else if (q && !done) { toast('從下一題開始計時'); ask(); } },
     '[data-ok]': () => answer(undefined),
     '[data-o]': b => { const o = q.options.find(x => String(x.id) === b.dataset.o); if (!o || done) return; if (!q.multi) return answer(o.id); picked.has(o.id) ? picked.delete(o.id) : picked.add(o.id); audio.sfx('sort'); paint(); },
-    '.dr-hand [data-id]': b => { const o = q?.byHand && q.options.find(x => sameTile(+b.dataset.id, x)); if (o) answer(o.id); },
+    '.dr-hand [data-id]': b => { const o = q?.byHand && q.options.find(x => sameTile(+b.dataset.id, x)); if (o) answer(o.id); else if (q?.byHand && !done) toast('這張不在選項裡，選亮著的牌'); },
   });
   const key = e => { if (e.key === 'Enter' && !e.target.closest?.('button')) root.querySelector('[data-next],[data-ok]:not(:disabled)')?.click(); };
   addEventListener('keydown', key);

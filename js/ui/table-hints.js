@@ -2,9 +2,9 @@
 import { counts, kindOf, nameOf } from '../tiles.js';
 import { waitsOf, score, dealerTaiOf } from '../score.js';
 import { discards, seenOf } from '../hand.js';
+import * as coach from '../coach.js';
 
-let coach = null;
-export const loadCoach = () => import('../coach.js').then(m => { coach = m; }).catch(() => { coach = null; });
+
 const guard = (fn, d) => { try { return fn(); } catch (e) { console.warn('[coach]', e); return d; } };
 
 /** 手上 16−3m 張時聽什麼：[{k,left,tai}]（tai 以胡別人打的牌計算，莊家台另計入） */
@@ -26,21 +26,16 @@ export function plan(v) {
   }
   return m;
 }
-export const judge = (v, l, a) => coach?.judge ? guard(() => coach.judge(v, l, a), null) : fallbackJudge(v, l, a);
-export const danger = v => (coach?.danger ? guard(() => coach.danger(v), {}) : {}) || {};
-export function advise(v, l) {
-  const r = coach?.advise && guard(() => coach.advise(v, l), null); if (r?.best) return r;
-  const win = l.find(a => a.t === 'ron' || a.t === 'tsumo'); if (win) return { best: win, options: [{ action: win, label: actionText(win, v), why: '已經成胡，直接收下。' }] };
-  if (v.phase === 'claim') return { best: l.find(a => a.t === 'pass'), options: [] };
-  const opts = guard(() => discards(v), []).slice(0, 5).map(d => { const action = l.find(a => a.t === 'discard' && kindOf(a.id) === d.kind); return { action, value: d.total, label: '打' + nameOf(d.kind), why: d.shanten ? `離聽牌還差 ${d.shanten} 張，進張 ${d.kinds.length} 種 ${d.total} 張` : `打出就聽牌，剩 ${d.total} 張可胡` }; }).filter(o => o.action);
-  return { best: opts[0]?.action || l[0], options: opts };
+/** 危險牌標示：Map 以外回傳 {kind:'safe'|'mid'|'hot'}；沒人像要胡時不標，免得滿手都是點 */
+export function dangerMarks(v) {
+  const d = guard(() => coach.danger(v), null); if (!d) return null;
+  if (Math.max(...v.hand.map(i => d[kindOf(i)] || 0)) < .045) return null;
+  return Object.fromEntries(Object.entries(d).map(([k, p]) => [k, p < .02 ? 'safe' : p < .09 ? 'mid' : 'hot']));
 }
-// coach.js 還沒載入時的簡易評分：只比向聽與進張數
-function fallbackJudge(v, l, a) {
-  if (a.t !== 'discard') return null;
-  const ds = guard(() => discards(v), []), me = ds.find(d => d.kind === kindOf(a.id)), b = ds[0]; if (!me || !b) return null;
-  const r = me.shanten > b.shanten ? 0 : b.total ? me.total / b.total : 1, grade = me.shanten > b.shanten ? 'bad' : r > .92 ? 'good' : r > .7 ? 'ok' : 'minor';
-  return { type: 'discard', grade, score: { good: 100, ok: 85, minor: 45, bad: 0 }[grade], best: l.find(x => x.t === 'discard' && kindOf(x.id) === b.kind), title: grade === 'bad' ? '退了一步' : grade === 'minor' ? '進張變少了' : '不錯', why: me.shanten > b.shanten ? `打${nameOf(b.kind)}還差 ${b.shanten} 張聽牌，你這樣打會變成差 ${me.shanten} 張。` : `打${nameOf(b.kind)}有 ${b.total} 張進張，你打的有 ${me.total} 張。` };
+export function advise(v, l) {
+  const r = guard(() => coach.advise(v, l), null); if (r?.best) return r;
+  // 只有教練丟錯時才會走到這裡
+  return { best: l.find(a => a.t === 'ron' || a.t === 'tsumo') || l.find(a => a.t === 'pass') || l.at(-1), options: [] };
 }
 export function actionText(a, v) {
   if (!a) return ''; if (typeof a === 'string') return a;

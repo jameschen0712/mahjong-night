@@ -19,6 +19,7 @@ const TAI_GROUP = [['最常見', ['莊家', '連N拉N', '門清', '自摸', '獨
 const ex = (g, w = 22) => `<div class="ru-ex">${g.map(k => tiles(k, { w, kinds: true, wrap: 'tight' })).join('')}</div>`;
 const HOW = () => `
   <article class="paper ru-goal"><h2 class="title">五組加一對，就胡了</h2>${ex([m('234'), p('678'), b('345'), p('444'), z('555'), b('99')], 24)}<p>三張連號或三張一樣算一組。手上平常 16 張，胡的那張是第 17 張。</p></article>
+  <button class="btn main wide press" data-tut>${icon('hint')}跟著教學打一遍</button>
   <ol class="ru-steps">
     <li><b>摸一張，打一張</b><p>輪到你就從牌牆摸一張，再丟一張到牌河。摸到花牌會自動補。</p></li>
     <li><b>吃：只能吃上家</b><p>左邊那家打的牌，能跟你手上兩張連號，就可以吃。</p>${ex([p('78'), p('9')])}</li>
@@ -26,15 +27,14 @@ const HOW = () => `
     <li><b>聽牌，等最後一張</b><p>自己摸到叫自摸，三家都付。別人打出來叫放槍，由他一個人付。</p></li>
     <li><b>同時有人要</b><p>胡最優先，再來是碰和槓，最後才是吃。</p></li>
     <li><b>過水</b><p>能胡別人的牌卻沒胡，到自己下次摸牌前，都不能再胡別人的。</p></li>
-    <li><b>流局與連莊</b><p>牌牆剩 16 張就流局，不付錢。莊家胡或流局就連莊，否則換下家當莊。</p></li>
+    <li><b>流局與連莊</b><p>牌牆剩 16 張就流局，不付點數。莊家胡或流局就連莊，否則換下家當莊。</p></li>
   </ol>
-  <article class="card stack"><h2 class="sub">點數怎麼算</h2><p class="ru-math"><b>底</b><i>＋</i><b>台數 × 每台</b></p><p>底 ${data().rules.base}、每台 ${data().rules.unit}：胡 3 台就是 ${data().rules.base + 3 * data().rules.unit} 點。</p><p class="muted">莊家參與的那一筆，再加 1 台；連 N 次莊，再加 2N 台。</p></article>
-  <button class="btn main wide press" data-tut>${icon('hint')}跟著教學打一遍</button>`;
+  <article class="card stack"><h2 class="sub">點數怎麼算</h2><p class="ru-math"><b>底</b><i>＋</i><b>台數 × 每台</b></p><p>底 ${data().rules.base}、每台 ${data().rules.unit}：胡 3 台就是 ${data().rules.base + 3 * data().rules.unit} 點。</p><p class="muted">莊家參與的那一筆，再加 1 台；連 N 次莊，再加 2N 台。</p></article>`;
 function taiTable() {
   const by = Object.fromEntries(GLOSSARY.filter(g => g.cat === 'tai').map(g => [g.term, g]));
   const row = t => { const g = by[t]; return g ? `<li><span class="ru-n ${(g.tai || 0) >= 8 ? 'top' : ''}">${g.tai || '2N'}</span><div><b>${esc(g.term)}</b><p>${esc(g.def)}</p>${EX[t] ? ex(EX[t], 20) : ''}</div></li>` : ''; };
   return `<p class="muted">沒有最低台數，0 台也能胡。牌型有好幾種拆法時，自動取最高的。</p>${TAI_GROUP.map(([t, l]) => `<section class="card ru-tai"><h2 class="sub">${t}</h2><ul>${l.map(row).join('')}</ul></section>`).join('')}
-  <section class="card stack"><h2 class="sub">不會重複算的</h2><ul class="ru-dot"><li>門清又自摸，算 3 台，不再各加 1。</li><li>暗刻只算最高的一種。</li><li>大小三元不加三元牌，大小四喜不加圈風、門風。</li><li>花槓不再加同一套裡的正花。</li><li>全求人、半求人不加獨聽。</li><li>嚦咕嚦咕不加門清、碰碰胡和暗刻。</li><li>天胡、地胡不加門清、自摸和獨聽。</li><li>八仙過海、七搶一只算 8 台，莊家台照加。</li></ul></section>`;
+  <section class="card stack"><h2 class="sub">不會重複算的</h2><ul class="ru-dot"><li>門清又自摸，算 3 台，不再各加 1。</li><li>暗刻只算最高的一種。</li><li>大小三元不加三元牌，大小四喜不加圈風、門風。</li><li>花槓不再加同一套裡的正花。</li><li>全求人、半求人不加獨聽。</li><li>嚦咕嚦咕不加門清、碰碰胡和暗刻，自摸只算 1 台。</li><li>天胡、地胡不加門清、自摸、獨聽、槓上開花和海底撈月。</li><li>八仙過海、七搶一只算 8 台，莊家台照加。</li></ul></section>`;
 }
 const CAT = [['basic', '基本'], ['play', '動作'], ['wait', '聽牌'], ['tai', '台數']];
 const words = () => `<p class="muted">點一下看意思。看過 <b class="num" data-read>${data().seen.terms.length}</b> / ${GLOSSARY.length}</p>${CAT.map(([c, t]) => `<section class="stack"><h2 class="sub">${t}</h2><div class="ru-words">${GLOSSARY.filter(g => g.cat === c).map(g => `<button class="ru-word ${data().seen.terms.includes(g.term) ? 'read' : ''}" data-w="${esc(g.term)}" aria-expanded="false">${esc(g.term)}</button>`).join('')}</div></section>`).join('')}`;

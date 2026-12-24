@@ -6,7 +6,7 @@ import { newHand, start, act } from '../engine.js';
 import { onReview, avgOf } from '../progress.js';
 import { VENUE_BY_ID } from '../content.js';
 import { icon, on, avatar, charName, tiles, meldsHtml, gradeChip, pts, tileFace, celebrate, startTable, esc, handFit } from './pagekit.js';
-import { isMiss, outcome } from './log.js';
+import { isMiss, outcome, fullTai } from './log.js';
 import * as audio from '../audio.js';
 
 const CLAIM = { chi: '吃', pong: '碰', kong: '槓', ron: '胡' };
@@ -39,7 +39,7 @@ export function mount(root, { handId, step } = {}) {
 
   function river(s, seat) {
     const r = s.rivers[seat], n = r.length - 1;
-    return `<div class="rp-river">${r.length ? tiles(r.map(x => x.id), { w: 21, cls: (_, i) => `${r[i].claimed ? 'gone' : ''} ${s.last && !s.last.kong && s.last.from === seat && i === n ? 'new' : ''}` }) : '<small class="muted">還沒出牌</small>'}</div>`;
+    return `<div class="rp-river ${r.length ? '' : 'none'}">${r.length ? tiles(r.map(x => x.id), { w: 21, cls: (_, i) => `${r[i].claimed ? 'gone' : ''} ${s.last && !s.last.kong && s.last.from === seat && i === n ? 'new' : ''}` }) : '<small class="muted">還沒出牌</small>'}</div>`;
   }
   function seatRow(s, seat) {
     const end = s.phase === 'end', show = open || end, wind = WINDS[(seat - s.dealer + 4) % 4], w = s.result?.winners.find(x => x.seat === seat), fl = s.flowers[seat];
@@ -50,7 +50,7 @@ export function mount(root, { handId, step } = {}) {
     if (f.end) {
       const r = s.result || rec.result, [t, c] = outcome(rec), avg = avgOf(rec.judges);
       return `<div class="rp-panel end"><div class="between"><b class="title">${t}</b><b class="num rp-d ${c === 'win' ? 'up' : c === 'lose' ? 'down' : ''}">${pts(r?.delta?.[0] || 0)}</b></div>
-        ${(r?.winners || []).map(w => `<p><b>${name(w.seat)}</b> ${w.tai} 台：${w.items.map(i => `${esc(i.name)} ${i.tai}`).join('、') || '沒有台，只收底'}</p>`).join('') || '<p>牌摸完了，沒有人胡。</p>'}
+        ${(r?.winners || []).map(w => `<p><b>${name(w.seat)}</b> ${fullTai(w)} 台：${[...w.items, ...(w.dealerTai ? r.dealerItems || [] : [])].map(i => `${esc(i.name)} ${i.tai}`).join('、') || '沒有台，只收底'}</p>`).join('') || '<p>牌摸完了，沒有人胡。</p>'}
         <p class="muted">${avg === null ? '這局沒有需要評分的決定。' : `你的決策平均 ${Math.round(avg)} 分，${miss.length ? `有 ${miss.length} 個地方可以更好。` : '沒有失誤。'}`}</p></div>`;
     }
     if (f.i < 0) return `<div class="rp-panel"><b>發完牌了</b><p class="muted">${name(s.dealer)}當莊。按右邊的箭頭一步一步看${miss.length ? `，或直接跳到失誤（${miss.length} 個）` : ''}。</p></div>`;
@@ -66,8 +66,8 @@ export function mount(root, { handId, step } = {}) {
     const scroll = root.scrollTop;
     body.innerHTML = `<div class="rp-info"><span>${WINDS[s.round]}風圈${s.streak ? `・連 ${s.streak}` : ''}</span><span>${VENUE_BY_ID[rec.venue]?.name || ''}</span><span>剩 <b class="num">${s.left}</b> 張</span></div>
       ${[3, 2, 1].map(x => seatRow(s, x)).join('')}
-      <section class="rp-me ${f.seat === 0 ? 'on' : ''}"><div class="line rp-mine"><b class="rp-w ${s.dealer === 0 ? 'east' : ''}">${WINDS[(4 - s.dealer) % 4]}</b><small>${name(0)}</small>${s.melds[0].length ? `<span class="rp-melds">${s.melds[0].map(m => tiles(m.tiles, { w: 22, wrap: 'tight' })).join('')}</span>` : ''}${s.flowers[0].length ? `<span class="rp-fl">${tiles(s.flowers[0], { w: 17, wrap: 'tight' })}</span>` : ''}</div>
-        ${river(s, 0)}${tiles(hand, { ...handFit(hand.length, 62, 46), wrap: 'hand-fit rp-big', cls: id => `${id === cut ? 'cut' : ''} ${id === tip ? 'tip' : ''} ${w && id === w.winId ? 'hit' : ''} ${s.drawn === id && s.turn === 0 && !w ? 'drawn' : ''}` })}</section>
+      <section class="rp-me ${f.seat === 0 ? 'on' : ''}"><div class="line rp-mine"><b class="rp-w ${s.dealer === 0 ? 'east' : ''}">${WINDS[(4 - s.dealer) % 4]}</b><small>${name(0)}</small>${s.melds[0].length ? `<span class="rp-melds">${s.melds[0].map(m => tiles(m.tiles, { w: 22, wrap: 'tight' })).join('')}</span>` : ''}${s.flowers[0].length ? `<span class="rp-fl">${tiles(s.flowers[0], { w: 17, wrap: 'tight' })}</span>` : ''}${s.rivers[0].length ? river(s, 0) : ''}</div>
+        ${tiles(hand, { ...handFit(hand.length, 62, 46), wrap: 'hand-fit rp-big', cls: id => `${id === cut ? 'cut' : ''} ${id === tip ? 'tip' : ''} ${w && id === w.winId ? 'hit' : ''} ${s.drawn === id && s.turn === 0 && !w ? 'drawn' : ''}` })}</section>
       ${panel(s, f)}`;
     root.scrollTop = f.seat === 0 || f.end ? 1e5 : scroll;   // 小螢幕上，輪到自己時直接看到手牌與評價
     $('[data-bar]').value = at; $('[data-pos]').textContent = `${at + 1} / ${frames.length}`;

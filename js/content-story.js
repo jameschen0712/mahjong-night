@@ -5,7 +5,7 @@
 const S = text => text.trim().split('\n').map(l => { const [who, mood, ...t] = l.trim().split(' '); return { who, text: t.join(' '), mood }; });
 export const STORY = {
   prologue: S(`
-    narrator idle 年假第一晚，外面下著小雨。你行李還沒放下，客廳就傳來洗牌聲。
+    narrator idle 年假第一晚，外頭風很冷。你行李還沒放下，客廳就傳來洗牌聲。
     meiling happy 回來得正好！三缺一，手洗一洗就坐下。
     me idle 我連規則都忘光了耶。
     ming happy 放心，我也是憑感覺打的。

@@ -15,10 +15,10 @@ export function mount(root) {
   root.innerHTML = `${header('自由桌', `<button class="btn small ghost press" data-rand>${icon('replay')}隨機湊桌</button>`)}
   <div class="page">
     <section class="fr-table"></section>
-    <section class="fr-cast">${CHARS.map(c => `<button class="fr-char press" data-c="${c.id}" aria-label="${c.name}，${LV[c.level][0]}">${avatar(c.id, 62)}<b>${c.name}</b><i class="lv lv-${c.level}">${LV[c.level][0]}</i></button>`).join('')}</section>
-    <section class="stack"><h2 class="sub">打多久</h2><div class="seg" data-len>${LEN.map(([k, t]) => `<button data-l="${k}">${t}</button>`).join('')}</div></section>
-    <section class="stack"><h2 class="sub">在哪打</h2><div class="fr-venues">${VENUES.map(v => `<button class="press" data-v="${v.id}" aria-label="${v.name}">${thumbOf(v.id)}<b>${v.name.replace('收市後的', '').replace('榕樹下', '')}</b></button>`).join('')}</div></section>
-    <section class="stack"><h2 class="sub">底和台</h2><div class="seg" data-stake>${STAKES.map(([b, u]) => `<button data-b="${b}" data-u="${u}">${b} / ${u}</button>`).join('')}</div>
+    <p class="fr-key"><i class="lv-easy"></i>輕鬆<i class="lv-mid"></i>普通<i class="lv-hard"></i>厲害<small>先點上面的位子，再點人</small></p><section class="fr-cast">${CHARS.map(c => `<button class="fr-char press" data-c="${c.id}" aria-label="${c.name}，${LV[c.level][0]}">${avatar(c.id, 62)}<b>${c.name}</b><i class="lv lv-${c.level}">${LV[c.level][0]}</i></button>`).join('')}</section>
+    <section class="stack"><h2 class="sub">打多久</h2><div class="seg" data-len>${LEN.map(([k, t]) => `<button data-l="${k}">${t}</button>`).join('')}</div><small class="muted" data-lenhint></small></section>
+    <section class="stack"><h2 class="sub">在哪打</h2><div class="fr-venues">${VENUES.map(v => `<button class="press" data-v="${v.id}" aria-label="${v.name}">${thumbOf(v.id)}<b>${v.name.replace('收市後的', '').replace('榕樹下', '').replace('客廳', '').replace('招待所', '')}</b></button>`).join('')}</div></section>
+    <section class="stack"><h2 class="sub">打多大</h2><div class="seg" data-stake>${STAKES.map(([b, u]) => `<button data-b="${b}" data-u="${u}">底 ${b}<br>每台 ${u}</button>`).join('')}</div><small class="muted" data-stakehint></small>
       <label class="switch"><input type="checkbox" data-multi ${r.multiRon ? 'checked' : ''}><i></i><span>一炮多響<br><small class="muted">關掉就是截胡，只有最近的一家能胡</small></span></label></section>
   </div><div class="foot"><div class="cr-foot"><button class="btn main big wide press" data-start>${icon('play')}開打</button></div></div>`;
   const $ = s => root.querySelector(s), box = $('.fr-table');
@@ -30,6 +30,8 @@ export function mount(root) {
     root.querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === f.len));
     root.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === f.venue));
     root.querySelectorAll('[data-b]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.b === r.base && +b.dataset.u === r.unit));
+    $('[data-lenhint]').textContent = { 4: '約 8 分鐘', 8: '約 16 分鐘', r1: '四個人都當過莊，約 20 分鐘', r4: '東南西北四圈，超過一小時' }[f.len];
+    $('[data-stakehint]').textContent = `胡 3 台收 ${r.base + 3 * r.unit} 點`;
     update(x => { x.free = { ...x.free, ...f, seats: seats.slice() }; Object.assign(x.rules, r); });
   };
   const charName = id => CHAR_BY_ID[id].name;

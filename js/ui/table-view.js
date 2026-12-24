@@ -11,6 +11,8 @@ const cache = new Map();
 const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
 export const face = k => once('f' + k, () => tileFace(k));
 export const pic = (id, mood = 'idle') => once(`p${id}|${mood}`, () => portrait(id, mood));
+// 背景圖很大但不會動：轉成圖片，避免每一格動畫都重畫整張向量圖
+const still = (key, f, w, h) => once(key, () => `<img alt="" draggable="false" src="data:image/svg+xml,${encodeURIComponent(f().replace('<svg ', `<svg width="${w}" height="${h}" `))}">`);
 const uri = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 export const t = (id, cls = '', extra = '') => { const k = kindOf(id); return `<i class="t ${cls}" data-k="${k}"${extra}>${face(k)}</i>`; };
 export const tk = (k, cls = '') => `<i class="t ${cls}" data-k="${k}">${face(k)}</i>`;
@@ -31,8 +33,8 @@ export class View {
     this.root = root; this.m = m; this.opt = opt; this.sel = null; this.moods = {};
     const v = VENUE_BY_ID[m.venue], skin = opt.skin && opt.skin !== 'auto' ? opt.skin : v?.skin || 'classic';
     root.innerHTML = `<div class="tb" data-fx-shake data-mode="${m.mode}">
-      <div class="tb-scene">${once('s' + m.venue, () => scene(m.venue))}</div><div class="tb-thumb">${once('t' + m.venue, () => thumb(m.venue))}</div>
-      <div class="tb-cloth">${once('k' + skin, () => tableSkin(skin))}</div>
+      <div class="tb-scene">${still('s' + m.venue, () => scene(m.venue), 900, 1600)}</div><div class="tb-thumb">${still('t' + m.venue, () => thumb(m.venue), 400, 220)}</div>
+      <div class="tb-cloth">${still('k' + skin, () => tableSkin(skin), 600, 820)}</div>
       <canvas class="tb-amb" aria-hidden="true"></canvas>
       <div class="tb-tap" data-tap></div>
       <div class="tb-menu"><button class="icon-btn dark press" data-a="menu" aria-label="選單">${icon('gear')}</button><div class="tb-info" data-info></div></div>
@@ -102,7 +104,7 @@ export class View {
   marks(plan, danger) {
     for (const [, el] of this.ht) {
       const k = +el.dataset.k, p = plan?.get(k); el.classList.toggle('ting', !!p?.waits?.length);
-      const d = danger ? danger[k] : null; el.dataset.dg = d == null ? '' : d < .04 ? 'safe' : d < .13 ? 'mid' : 'hot';
+      el.dataset.dg = danger?.[k] || '';
     }
   }
   river(s) {

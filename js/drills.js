@@ -1,9 +1,10 @@
 // 特訓場出題：next(kind, {level 1-5, leaks, random}) → 題目
 //   {id,kind,title,prompt,hand:[ids],melds?,rivers?,flowers?,info?,options:[{id,label,tile?}],multi,answer:[id],best,explain,seconds}
+//   options[].note：選錯這一項時的說明；有 note 就顯示 lead＋note，沒有就顯示 explain。
 //   options[].tile：何切／防守是手上的實體牌 id；聽牌是牌種 kind。answer 有多個且 multi=false 表示任一個都對。
 //   melds：何切／防守是四家 [[..]×4]（0 是自己），聽牌／算台是自己的 [meld]。info 見 drill.js 頁面。
 import { kindOf, nameOf, counts, sortIds } from './tiles.js';
-import { score, waitsOf } from './score.js';
+import { score, waitsOf, isWinCounts } from './score.js';
 import { waits, Hand } from './hand.js';
 import { evaluate, readTable } from './bot-eval.js';
 import { decide, paramsFor } from './bot.js';
@@ -59,6 +60,7 @@ function qDiscard(r, L, leaks) {
   // 有用的牌也要最多，理由才講得清楚
   const most = Math.max(...os.filter(o => o.shanten === b.shanten).map(o => o.total)); if (b.total < most) return null;
   const good = os.filter(o => o.shanten === b.shanten && o.total === b.total && b.value - o.value < 3); if (good.length > 2) return null;
+  if (os.some(o => !good.includes(o) && o.shanten === b.shanten && o.total === b.total)) return null;   // 有別張一樣好卻不算對，就不出這題
   const gap = [22, 15, 11, 8, 6][L - 1], bad = os.filter(o => !good.includes(o) && b.value - o.value >= gap && (o.shanten > b.shanten || o.total < b.total)); if (bad.length < 3) return null;
   // 難題要有「差一點點」的陷阱；弱點題則限定題型
   const near = bad[0], sameS = near.shanten === b.shanten;
@@ -68,12 +70,14 @@ function qDiscard(r, L, leaks) {
   if ((leaks.has('wait') || leaks.has('tenpai')) && b.shanten !== 0 && r() < .7) return null;
   const opts = [...good, ...bad.slice(0, (L >= 3 ? 6 : 5) - good.length)].sort((x, y) => x.kind - y.kind), idOf = k => hand.find(i => kindOf(i) === k);
   const lefts = o => o.kinds.filter(x => x.left), B = '打' + nameOf(b.kind);
-  const say = o => o.shanten === 0 ? `聽${kindsText(lefts(o).map(x => x.k))} ${o.total} 張` : `差 ${o.shanten} 張聽牌，有用的牌 ${lefts(o).length} 種 ${o.total} 張`;
+  const say = o => o.shanten === 0 ? `聽${kindsText(lefts(o).map(x => x.k))} ${o.total} 張` : `離聽牌差 ${o.shanten} 張，有用的牌 ${lefts(o).length} 種 ${o.total} 張`;
   const tail = near.shanten > b.shanten ? `打${nameOf(near.kind)}會退一步，變成差 ${near.shanten} 張。` : `打${nameOf(near.kind)}只剩 ${near.total} 張。`;
+  const lead = `${B}，${say(b)}。${good[1] ? `打${nameOf(good[1].kind)}也一樣好。` : ''}`;
+  const note = o => o.shanten > b.shanten ? `你打${nameOf(o.kind)}會退一步，變成差 ${o.shanten} 張。` : `你打${nameOf(o.kind)}，${b.shanten ? '有用的牌' : '能胡的牌'}只剩 ${o.total} 張。`;
   return {
     id: uid('discard'), kind: 'discard', title: '何切', prompt: b.shanten === 0 ? '打哪張，聽得最寬？' : '這手該打哪張？', hand, melds: view.melds, info: { seatWind, roundWind },
-    options: opts.map(o => opt(o.kind, idOf(o.kind))), multi: false, answer: good.map(o => String(o.kind)), best: String(b.kind),
-    explain: `${B}，${say(b)}。${good[1] ? `打${nameOf(good[1].kind)}也一樣好。` : ''}${tail}`, seconds: [30, 30, 35, 40, 45][L - 1],
+    options: opts.map(o => ({ ...opt(o.kind, idOf(o.kind)), note: good.includes(o) ? '' : note(o) })), lead, multi: false, answer: good.map(o => String(o.kind)), best: String(b.kind),
+    explain: lead + tail, seconds: [30, 30, 35, 40, 45][L - 1],
   };
 }
 
@@ -103,8 +107,13 @@ function qWait(r, L, leaks) {
   const left = ks.reduce((a, k) => a + 4 - own[k], 0);
   return {
     id: uid('wait'), kind: 'wait', title: '聽牌', prompt: '這手聽哪幾張？全部選出來', hand, melds, options: all.map(k => opt(k, k)), multi: true, answer: ks.map(String), best: String(ks[0]),
-    explain: `聽${kindsText(ks)}，共 ${ks.length} 種 ${left} 張。${waitTip(c, ks, nm)}`, seconds: [25, 30, 40, 55, 70][L - 1],
+    explain: `聽${kindsText(ks)}，共 ${ks.length} 種 ${left} 張。${waitTip(c, ks, nm)}${fullTip(c, own, nm)}`, seconds: [25, 30, 40, 55, 70][L - 1],
   };
+}
+// 牌型上能胡、但四張都在自己手上（含吃碰）的牌，不算聽；要講清楚，免得以為漏了答案
+function fullTip(c0, own, nm) {
+  const c = c0.slice(), ks = own.flatMap((n, k) => { if (n < 4) return []; c[k]++; const w = isWinCounts(c, nm); c[k]--; return w ? [k] : []; });
+  return ks.length ? `${kindsText(ks)}四張都在自己這邊，不算聽。` : '';
 }
 // 用「哪一塊負責聽」說明：拿掉完整面子後剩下的核心
 function waitTip(c0, ks, nm) {
@@ -121,6 +130,13 @@ function waitTip(c0, ks, nm) {
   rec(c0.slice(), 0, need);
   if (!core) return '';
   const l = []; core.forEach((n, k) => { for (let i = 0; i < n; i++) l.push(k); });
+  const [a, b, x, y] = l;
+  if (l.length === 1) return `其他都湊好了，只剩${nameOf(a)}沒有伴，等另一張來配成一對，叫單吊。`;
+  if (l.length === 4 && a === b && x === y) return `${nameOf(a)}和${nameOf(x)}各有一對，哪一對先變三張，另一對就當眼睛。`;
+  if (l.length === 4 && new Set(l).size === 3) {
+    const pair = l.find((k, i) => l.indexOf(k) !== i), two = l.filter(k => k !== pair);
+    if (two.length === 2 && two[0] < 27 && two[1] < 27 && (two[0] / 9 | 0) === (two[1] / 9 | 0) && two[1] - two[0] <= 2) return `${nameOf(pair)}當眼睛，剩下${kindsText(two)}等人來接${two[1] - two[0] === 2 ? '中間那張' : ks.length === 1 ? '，只有一邊能接' : '，兩邊都能接'}。`;
+  }
   return l.length < c0.reduce((a, b) => a + b, 0) ? `先拿掉湊好的面子，看${kindsText(l)}這一塊就清楚了。` : '每一塊都互相牽連，要整手一起看。';
 }
 
@@ -153,10 +169,13 @@ function qTai(r, L) {
   const nums = [total, ...fake].sort((a, b) => a - b), tags = [];
   if (flags.lastTile) tags.push('最後一張'); if (flags.afterKong) tags.push('槓後補牌'); tags.push('胡' + nameOf(kindOf(winId)));
   sortIds(hand).forEach((x, i) => { hand[i] = x; });
+  // 看起來像有台、其實不算的牌，補一句原因
+  const wc = counts([...hand, ...melds.flatMap(m => m.tiles)]), dead = [27, 28, 29, 30].filter(k => wc[k] >= 3 && k !== 27 + sw && k !== 27 + roundWind), off = flowers.filter(f => (f - 136) % 4 !== sw);
+  const idle = items.some(i => i.tai >= 8) ? '' : dead.length ? `${kindsText(dead)}不是圈風也不是你的門風，不算台。` : off.length ? `你是${nameOf(27 + sw)}，${off.map(f => nameOf(kindOf(f))).join('、')}不是你的花，不算台。` : '';
   return {
     id: uid('tai'), kind: 'tai', title: '算台', prompt: isDealer ? '這手總共幾台？（含莊家台）' : '這手總共幾台？', hand, melds, flowers, info: { seatWind: sw, roundWind, isDealer, streak, tsumo, winId, tags, flags },
     options: nums.map(x => ({ id: String(x), label: x + ' 台' })), multi: false, answer: [String(total)], best: String(total),
-    explain: (n ? items.map(i => `${i.name} ${i.tai}`).join('、') : '沒有台') + `，合計 ${total} 台。`, seconds: [30, 40, 45, 60, 70][L - 1],
+    explain: (n ? items.map(i => `${i.name} ${i.tai}`).join('、') : '沒有台') + `，合計 ${total} 台。${idle}`, seconds: [30, 40, 45, 60, 70][L - 1],
   };
 }
 
@@ -193,8 +212,8 @@ function defenseFrom(v, r, L) {
   const a = safe.slice(0, 2), opts = [...a, ...bad].sort((x, y) => x - y), id = k => v.hand.find(i => kindOf(i) === k), t = bad.find(k => foe.own[k]), worst = bad.reduce((x, y) => tb.prob[y] > tb.prob[x] ? y : x);
   const note = L >= 3 && t !== undefined ? `${nameOf(t)}他雖然打過，但後來又換過手牌，不保證安全。` : `${nameOf(worst)}最容易中。`;
   return {
-    id: uid('defense'), kind: 'defense', title: '防守', prompt: foe.melds.length >= 3 ? `${w}吃碰 ${foe.melds.length} 組，像是聽了。打哪張最安全？` : `${w}很像聽牌了。打哪張最安全？`,
+    id: uid('defense'), kind: 'defense', title: '防守', prompt: foe.melds.length >= 3 ? `${w}吃碰 ${foe.melds.length} 組，打哪張最安全？` : `${w}像是聽了，打哪張最安全？`,
     hand: sortIds(v.hand), melds: v.melds, rivers: v.rivers, flowers: [], info: { seatWind: v.seatWind, roundWind: v.roundWind, left: v.left },
-    options: opts.map(k => opt(k, id(k))), multi: false, answer: a.map(String), best: String(a[0]), explain: reason(a[0]) + note, seconds: [25, 30, 35, 40, 45][L - 1],
+    options: opts.map(k => ({ ...opt(k, id(k)), note: a.includes(k) ? '' : foe.own[k] ? `你選的${nameOf(k)}${w}打過，但後來又換過手牌，不保證安全。` : `你選的${nameOf(k)}還${k === worst ? '最容易中' : '可能有人在等'}。`.replace('還最', '最') })), lead: reason(a[0]), multi: false, answer: a.map(String), best: String(a[0]), explain: reason(a[0]) + note, seconds: [25, 30, 35, 40, 45][L - 1],
   };
 }

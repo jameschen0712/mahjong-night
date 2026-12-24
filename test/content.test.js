@@ -101,7 +101,7 @@ test('教學手牌合法、步驟連貫', () => {
     const size = held.length + ms.length * 3;
     assert.equal(size, a.type === 'discard' || a.type === 'tsumo' ? 17 : 16, t.id + ' 張數');
     // 由上一步推演，手牌、副露、自己的牌河要接得上
-    if (prev) {
+    if (prev && !t.newDeal) {
       const pa = prev.action; let h = [...prev.hand, ...(prev.drawn == null ? [] : [prev.drawn])];
       let river = [...prev.rivers[0]], n = (prev.melds || []).length;
       if (pa.type === 'discard') { h = h.filter(i => i !== pa.ids[0]); river.push(pa.ids[0]); }

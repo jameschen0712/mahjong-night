@@ -11,12 +11,13 @@ import * as audio from '../audio.js';
 import { go, back, toast, report, sheet, esc } from './app.js';
 import { View, t, tk, face } from './table-view.js';
 import { model, apply, snapshot } from './table-model.js';
-import { loadCoach, judge, plan, danger, waitInfo, advise, actionText } from './table-hints.js';
+import { plan, dangerMarks, waitInfo, advise, actionText } from './table-hints.js';
+import { brain } from '../brain.js';
 import { menuSheet, oppSheet, coachSheet, SPEEDS } from './table-sheets.js';
 import { handResult, matchSummary, retryCompare, gradeName } from './result.js';
 
 let progress = null;
-const ready = Promise.all([loadCoach(), import('../progress.js').then(p => { progress = p; }).catch(() => {})]);
+const ready = import('../progress.js').then(p => { progress = p; }).catch(() => {});
 const hook = () => window.__mj?.hook || {};
 const PAN = [0, .6, 0, -.6];
 const toPlayer = id => { const c = CHAR_BY_ID[id] || CHAR_BY_ID.ming; return { id: c.id, style: c.style, level: c.level }; };
@@ -39,7 +40,11 @@ class Table {
 
   async init() {
     const p = this.p; let m;
-    if (p.resume) { m = data().match; if (!m || !m.s) { toast('沒有進行中的牌局'); go('title', {}, { replace: true }); return; } }
+    if (p.resume && p.mode === 'retry') {   // 重打到一半重新整理
+      const x = data().retry; if (!x?.m?.s) { toast('重打的進度不見了'); go('title', {}, { replace: true }); return; }
+      m = x.m; this.p = { ...x.p }; this.old = await getHand(m.retry.handId); if (this.dead) return;
+      if (!this.old) { data().retry = null; save(); toast('找不到這局牌譜'); go('title', {}, { replace: true }); return; }
+    } else if (p.resume) { m = data().match; if (!m || !m.s) { toast('沒有進行中的牌局'); go('title', {}, { replace: true }); return; } }
     else if (p.mode === 'retry') {
       const rec = await getHand(p.retry.handId); if (this.dead) return;
       if (!rec) { toast('找不到這局牌譜'); back(); return; }
@@ -50,7 +55,7 @@ class Table {
       m = createMatch({ mode: p.mode || 'free', venue, seats, players: [null, ...pl], hands: p.hands || { type: 'hands', n: 4 }, opts: { ...data().rules, ...p.opts }, seed: p.seed });
       update(d => { d.match = m; });
     }
-    this.m = m; this.retry = m.mode === 'retry';
+    this.m = m; this.retry = m.mode === 'retry'; this.keep(); try { sessionStorage.setItem('mj-table', this.retry ? 'retry' : 'match'); } catch { /* 無痕模式 */ }
     this.v = new View(this.root, m, { rows: this.set.rows, back: this.set.back, skin: this.set.skin });
     this.v.points(m.points); this.v.combo(data().combo);
     this.v.relayout(); this.md = m.s.phase === 'deal' ? model(m.s, true) : snapshot(m.s); this.v.all(this.md); this.showLast();
@@ -58,8 +63,8 @@ class Table {
     await ready; if (this.dead) return;
     const g = this.g = createGame(m, {
       events: (e, s, by) => this.events(e, s, by), think: seat => this.think(seat), ask: a => this.onAsk(a), answered: a => this.answered(a),
-      judged: (j, ms) => this.judged(j, ms), handEnd: r => this.handEnd(r), save: () => { if (!this.retry && !this.dead) { data().match = m; save(); } }, error: report,
-    }, { decide, judge });
+      judged: (j, ms) => this.judged(j, ms), handEnd: r => this.handEnd(r), save: () => this.keep(), error: report,
+    }, brain);
     const h = hook();
     this.hook = h.table = {
       state: () => ({ status: m.status, mode: m.mode, handNo: m.handNo, points: m.points, ask: this.ask?.id ?? null, over: !this.v.$('[data-over]').hidden, s: m.s }),
@@ -68,13 +73,15 @@ class Table {
     if (h.speed) h.table.speed(h.speed); this.auto = !!h.auto;
     audio.music(m.mode === 'boss' ? 'boss' : m.venue); audio.tension(0);
     if (!this.flash) fx.ambient(m.venue, this.v.$('.tb-amb'));
-    if (m.status === 'over') return this.summary();
+    if (m.status === 'over') return this.retry ? this.compare() : this.summary();
     if (m.status === 'handEnd') { if (!this.retry) { this.settle(m.last); putHand(m.last); } return this.showResult(false); }
-    if (m.handNo === 1 && !m.s.log.length && !this.retry) await this.opening();
+    if (m.handNo === 1 && !m.s.log.length && !this.retry && !p.resume) await this.opening();
     if (this.dead) return;
-    if (this.retry) toast('從這一手重新開始，這次想怎麼打？');
+    if (this.retry && !p.resume) toast('從這一手重新開始，這次想怎麼打？');
     this.calcWaits(); g.run();
   }
+  /** 自動存檔：一般牌局與重打分開放，互不覆蓋 */
+  keep() { if (this.dead) return; const d = data(); if (this.retry) d.retry = { m: this.m, p: { mode: 'retry', retry: this.p.retry, resumeAfter: this.p.resumeAfter } }; else d.match = this.m; save(); }
   showLast() { const l = this.m.s.last; this.v.last(l && this.m.s.phase !== 'end' ? l.id : null, l?.from); }
   async opening() {
     const m = this.m, v = VENUE_BY_ID[m.venue]; if (this.flash) return;
@@ -84,6 +91,8 @@ class Table {
   unmount() {
     this.dead = true; this.g?.stop(); for (const x of this.timers) clearTimeout(x); this.timers.clear(); this.ro?.disconnect(); this.off?.();
     fx.ambient(null, this.v?.$('.tb-amb')); fx.skip(); fx.speed(1); audio.tension(0);
+    try { if (this.m) sessionStorage.removeItem('mj-table'); } catch { /* 無痕模式 */ }
+    if (this.retry && data().retry?.m === this.m) { data().retry = null; save(); }
     if (this.m && !this.retry) { if (this.m.status === 'over' && data().match === this.m) data().match = null; save(); }
     if (this.hook && hook().table === this.hook) hook().table = null;
   }
@@ -186,7 +195,7 @@ class Table {
   }
   think0(id) {   // 輪到自己：算好每張牌打出後的狀況（只用看得到的資訊）
     if (this.ask?.id !== id) return; const v = seatView(this.m.s, 0);
-    this.plan = this.set.hints ? plan(v) : null; this.v.marks(this.plan, this.set.danger ? danger(v) : null); this.msg();
+    this.plan = this.set.hints ? plan(v) : null; this.v.marks(this.plan, this.set.danger ? dangerMarks(v) : null); this.msg();
   }
   answered(a) {
     this.ask = null; clearTimeout(this.idle); this.acts(null); this.fb = null; this.plan = null;
@@ -210,7 +219,7 @@ class Table {
       if (a.t === 'pong') return btn(i, 'pong', '碰', t(id));
       return btn(i, 'chi', '吃', [...a.ids, id].sort((x, y) => x - y).map(x => t(x, x === id ? 'got' : '')).join(''));
     }).join('');
-    ab.innerHTML = `<div class="opts">${html}</div><button class="btn no press" data-act="${turn ? 'hide' : 'pass'}">過</button>`; box.classList.add('has');
+    ab.innerHTML = `<div class="opts">${html}</div><button class="btn no press" data-act="${turn ? 'hide' : 'pass'}">過</button>`; box.classList.add('has'); ab.classList.toggle('tight', l.filter(a => a.t !== 'pass').length >= 3);
   }
   msg() {
     if (!this.v || this.dead) return; const el = this.v.$('[data-msg]'), s = this.m.s; let h = '';
@@ -335,7 +344,7 @@ class Table {
   }
   next() {
     const m = this.m, o = this.v.$('[data-over]'); if (this.dead || m.status !== 'handEnd') return;
-    if (this.retry) { m.status = 'over'; this.compare(); return; }
+    if (this.retry) { m.status = 'over'; this.keep(); this.compare(); return; }
     fx.skip(); o.hidden = true; o.innerHTML = ''; o.onclick = null;
     if (this.g.next()) return;
     const v = VENUE_BY_ID[m.venue], b = m.mode === 'boss' ? m.seats.indexOf(v?.boss) + 1 : 0;
@@ -352,8 +361,9 @@ class Table {
     } });
   }
   compare() {
-    const m = this.m, avg = a => a.length ? average(a.map(j => j.score)) : undefined; let r = {};
-    try { r = progress?.onRetry?.({ before: avg(this.old.judges.filter(j => j.step >= m.retry.step)), after: avg(m.last.judges) }) || {}; } catch (e) { report(e); }
+    const m = this.m, avg = a => a.length ? average(a.map(j => j.score)) : undefined;
+    if (!m.cmp) { try { m.cmp = progress?.onRetry?.({ before: avg(this.old.judges.filter(j => j.step >= m.retry.step)), after: avg(m.last.judges) }) || {}; } catch (e) { report(e); m.cmp = {}; } this.keep(); }
+    const r = m.cmp;
     fx.skip(); const resumable = !!(this.p.resumeAfter && data().match);
     retryCompare(this.v.$('[data-over]'), m, this.old, { better: r.better, resumable, on: a => a === 'again' ? go('table', this.p, { replace: true }) : this.leave() });
   }

@@ -37,7 +37,7 @@ function mid(view, legal, style, random) {
   const alarm = table.opp.some(o => o.pT > .5);
   let best = null, bv = -1e9;
   for (const o of options) {
-    const v = o.value + (alarm ? 0 : (o.risk || 0) * .8) + gauss(random) * 16;
+    const v = o.value + (alarm ? 0 : (o.risk || 0) * .8) + gauss(random) * 10;
     if (v > bv) { bv = v; best = o; }
   }
   return pickTile(view, legal, best.action);
@@ -45,8 +45,8 @@ function mid(view, legal, style, random) {
 
 // ---- 初級 ----
 const EASY = {
-  balanced: { call: .7, fear: .45, honor: 3 }, rush: { call: .8, fear: .05, honor: 2.4 }, caller: { call: .97, fear: .25, honor: 2.6 },
-  safe: { call: .4, fear: .95, honor: 2.6 }, big: { call: .5, fear: .3, honor: 4.2 },
+  balanced: { call: .7, fear: .45, honor: 3 }, rush: { call: .8, fear: .05, honor: 3.4 }, caller: { call: .97, fear: .25, honor: 3.4 },
+  safe: { call: .3, fear: 1.2, honor: 2 }, big: { call: .5, fear: .3, honor: 3.2 },
 };
 function easy(view, legal, style, random) {
   const E = EASY[style] || EASY.balanced, me = view.seat, n = view.melds[me].length;
@@ -62,13 +62,13 @@ function easy(view, legal, style, random) {
       if (v < bs) { bs = v; pick = a; }
     }
     // 看到就想吃碰：沒幫助也常常叫，倒退才會忍住
-    const p = bs < s0 ? E.call : bs < s0 + .5 ? E.call * .55 : 0;
+    const p = bs < s0 ? E.call : bs < s0 + .5 ? E.call * .8 : 0;
     return random() < p ? pick : pass;
   }
   const kong = legal.find(a => a.t === 'ankong' || a.t === 'addkong');
   if (kong && random() < .85) return kong;
   const tb = readTable(view);
-  const scary = Math.max(...tb.opp.map(o => o.melds.length >= 4 ? .9 : o.melds.length === 3 && o.n > 6 ? .6 : view.left < 20 ? .35 : 0));
+  const scary = Math.max(...tb.opp.map(o => o.melds.length >= 4 ? .9 : o.melds.length === 3 && o.n > 6 ? .6 : view.left < 20 ? .35 : 0), style === 'safe' ? (view.left < 45 || tb.opp.some(o => o.melds.length > 1) ? .7 : 0) : 0);   // 膽小的人早早就開始怕
   const afraid = random() < scary * E.fear;
   // 大牌型的新手只想留同一門
   let fav = -1; if (style === 'big') { const t = [0, 1, 2].map(s => c.slice(s * 9, s * 9 + 9).reduce((a, b) => a + b, 0)); fav = t.indexOf(Math.max(...t)); }
@@ -77,7 +77,7 @@ function easy(view, legal, style, random) {
     if (a.t !== 'discard') continue;
     const k = kindOf(a.id); h.sub(k); const s = h.improve(ks); h.add(k);
     let v;
-    if (afraid) v = -tb.risk[k] * .6 + gauss(random) * 4 - s;
+    if (afraid) v = -tb.risk[k] * .6 + gauss(random) * (style === 'safe' ? 2 : 4) - s;
     else {
       v = -s * 9 + Math.min(ks.length, 9) * .45 + gauss(random) * 2.6;
       if (k >= 27) v -= c[k] > 1 ? E.honor : E.honor * .8;         // 捨不得丟字牌
