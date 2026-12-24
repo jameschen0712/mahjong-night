@@ -1,0 +1,12 @@
+import { pen, wrap } from './scenes-lib.js';
+import yard from './scenes-yard.js';
+import market from './scenes-market.js';
+import temple from './scenes-temple.js';
+import train from './scenes-train.js';
+import tower from './scenes-tower.js';
+import title from './scenes-title.js';
+import logoArt from './scenes-logo.js';
+const V = { yard, market, temple, train, tower };
+export const scene = id => { const a = pen(3), b = (V[id] || yard)(a).map(x => x[0]).join(''); return wrap(a, b); };
+export const titleArt = () => { const a = pen(9), b = title(a).map(x => x[0]).join(''); return wrap(a, b, undefined, undefined, 'scene title-art'); };
+export const logo = () => logoArt();
