@@ -109,7 +109,9 @@ test('升級只回報一次，獎勵正確', () => {
 test('特訓、檢討、詞條、教學', () => {
   for (const k of ['discard', 'wait', 'tai', 'defense']) P.onDrill({ kind: k, correct: true });
   assert.equal(P.onDrill({ kind: 'wait', correct: true }).streak, 5); assert.equal(P.onDrill({ kind: 'wait', correct: false }).streak, 0);
-  assert.equal(data().stats.drillStreak, 5); assert.ok(data().achievements.drillAll); assert.deepEqual(data().drills.wait, { n: 3, ok: 2 });
+  assert.equal(data().stats.drillStreak, 5); assert.ok(data().achievements.drillAll); assert.equal(data().drills.wait.n, 3); assert.equal(data().drills.wait.ok, 2);
+  assert.equal(P.drillLevel('tai'), 1); for (let i = 0; i < 40; i++) P.onDrill({ kind: 'tai', correct: true }); assert.equal(P.drillLevel('tai'), 5);
+  P.onDrill({ kind: 'tai', correct: false }); assert.equal(P.drillLevel('tai'), 5); P.onDrill({ kind: 'tai', correct: false }); assert.equal(P.drillLevel('tai'), 4);
   P.onReview('a'); P.onReview('a'); P.onReview('b'); assert.equal(data().stats.reviews, 2);
   P.onGlossary('吃'); P.onGlossary('吃'); assert.equal(data().stats.glossaryRead, 1);
   assert.ok(P.onTutorial().unlocked.some(a => a.id === 'tutorial')); assert.equal(P.onTutorial().xp, 0); assert.equal(data().tutorialDone, true);

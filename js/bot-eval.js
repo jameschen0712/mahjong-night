@@ -17,7 +17,7 @@ export const W = {
   haz: 0.2, haz0: 0.013, hazGrow: 0.03, claim: 0.6, ron: 0.8, phi0: 0.25, phi1: 0.075, gclaim: 0.6,
 };
 
-export const BASE_STYLE = { tai: 1, risk: 1, future: 1, meld: 0, noise: 0, plan: 0.9, depth: 2, wide: 3, closed: 0 };
+export const BASE_STYLE = { tai: 1, risk: .7, future: .4, meld: 0, plan: 0.6, depth: 1, wide: 4, closed: 0 };
 
 // ---- 局面整理 ----
 export function readTable(view) {

@@ -167,10 +167,14 @@ export function onDrill({ kind, correct }) {
   mark('drills', kind); statMax('drillKinds', d.seen.drills.length);
   const t = d.drills ||= {}, k = t[kind] ||= { n: 0, ok: 0 };
   k.n++;
+  // 難度 1–5 跟著手感走：連對 4 題升一級，連錯 2 題降一級
+  k.lv ||= 1; k.run = correct ? Math.max(0, k.run || 0) + 1 : Math.min(0, k.run || 0) - 1;
+  if (k.run >= 4 && k.lv < 5) { k.lv++; k.run = 0; } else if (k.run <= -2) { k.lv = Math.max(1, k.lv - 1); k.run = 0; }
   d.stats.drillNow = correct ? (d.stats.drillNow || 0) + 1 : 0;
   if (correct) { k.ok++; stat('drillsCorrect'); statMax('drillStreak', d.stats.drillNow); xp = XP.drill; }
   return done({ xp: addXp(xp), streak: d.stats.drillNow });
 }
+export const drillLevel = kind => data().drills?.[kind]?.lv || 1;
 /** 看完一局檢討；同一局只算一次 */
 export function onReview(handId) {
   const s = data().seen, a = s.reviews ||= [];

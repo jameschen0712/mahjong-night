@@ -8,10 +8,10 @@ import { Hand, handIds } from './hand.js';
 
 export const STYLES = {
   balanced: {},
-  rush: { risk: .25, future: .1, meld: 7, plan: .5, tai: .7 },
+  rush: { risk: .08, future: 0, meld: 7, plan: .3, tai: .6 },
   caller: { risk: .7, future: .6, meld: 26, plan: .75 },
-  safe: { risk: 2.4, future: 2.2, meld: -14 },
-  big: { tai: 2.6, plan: 1.7, meld: -12, future: .8, closed: .25 },
+  safe: { risk: 1.5, future: .9, meld: -7 },
+  big: { tai: 3, plan: 1.5, meld: -12, future: .4, closed: .2 },
 };
 export const paramsFor = (style, level) => ({ ...BASE_STYLE, ...(STYLES[style] || {}), ...(level === 'mid' ? { depth: 0, wide: 1 } : {}) });
 
@@ -81,7 +81,7 @@ function easy(view, legal, style, random) {
     else {
       v = -s * 9 + Math.min(ks.length, 9) * .45 + gauss(random) * 2.6;
       if (k >= 27) v -= c[k] > 1 ? E.honor : E.honor * .8;         // 捨不得丟字牌
-      if (fav >= 0 && k < 27 && (k / 9 | 0) !== fav) v += 5;
+      if (fav >= 0 && k < 27 && (k / 9 | 0) !== fav) v += 3.2;
     }
     if (v > bv) { bv = v; best = a; }
   }
