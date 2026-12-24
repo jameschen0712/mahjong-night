@@ -64,7 +64,7 @@ export function handResult(over, m, { prog, animate = true, on }) {
   const wins = [...r.winners].sort((a, b) => (a.seat !== 0) - (b.seat !== 0)).map(w => {
     const top = Math.max(...w.pays.map(p => p.tai)), items = [...w.items, ...(w.seat === S.dealer ? r.dealerItems : [])];
     lists.push(items.map(i => ({ name: i.name, tai: i.tai })));
-    return `<section class="rw"><div class="hd2"><span>${w.seat ? nm(w.seat) : '你'}胡的牌</span>${items.length ? '' : `<span class="muted">沒有台數，只收底</span>`}</div>
+    return `<section class="rw"><div class="hd2"><span>${w.seat ? nm(w.seat) : '你'}胡的牌</span>${items.length ? '' : `<span class="muted">${top ? '牌型 0 台' : '沒有台數，只收底'}</span>`}</div>
       ${handRow(m, w.seat, w, 'big')}${w.flowerWin ? `<div class="rh">${S.flowers[w.seat].map(i => t(i)).join('')}<span class="muted">＋搶到</span>${t(w.winId, 'win-tile')}</div>` : ''}<div data-list></div>
       <div class="calc">${w.pays.map(p => `<p><span>${nm(p.from)}付</span><span class="num">底 ${u.base}${p.tai ? `＋${p.tai} 台×${u.unit}` : ''}</span><b class="num">${pts(p.amount)}</b></p>`).join('')}${w.seat !== S.dealer && w.pays.some(p => p.dealerTai) && top ? `<p class="muted">莊家輸要多付 ${w.pays.find(p => p.dealerTai).dealerTai} 台</p>` : ''}</div></section>`;
   }).join('');
