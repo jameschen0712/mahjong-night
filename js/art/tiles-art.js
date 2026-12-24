@@ -117,7 +117,7 @@ const FLOWERS = [
     + line(rays(35, 47, 9, 14.6, 13), LINE, 8.4) + line(rays(35, 47, 9, 14.6, 13), '#ffb01f', 6) + line(rays(35, 47, 4.5, 8.8, 8, .2), LINE, 7.2) + line(rays(35, 47, 4.5, 8.8, 8, .2), '#ffd95a', 5) + dots([[35, 47]], '#e2641b', 7.4),
 ];
 const FCH = '春夏秋冬梅蘭竹菊', FCOL = [RED, GREEN, '#a83a08', BLUE, RED, '#6b2fb0', GREEN, '#a83a08'];
-const flower = i => FLOWERS[i]() + glyph(FCH[i], 5, 5, 25, 24, FCOL[i], 5) + glyph(String(i % 4 + 1), i % 4 ? 43 : 44, 6, i % 4 ? 10 : 8, 14, FCOL[i]);
+const flower = i => FLOWERS[i]() + glyph(FCH[i], 5, 5, 25, 24, FCOL[i], 5) + glyph('12341243'[i], i % 4 ? 43 : 44, 6, i % 4 ? 10 : 8, 14, FCOL[i]);
 
 const art = k => (k < 9 ? wan(k) : k < 18 ? pin(k - 9) : k < 27 ? sou(k - 18) : k < 34 ? honor(k - 27) : flower(k - 34)).replace(/(\.\d*?)0+(?=[^\d.])/g, (m, a) => a === '.' ? '' : a);
 

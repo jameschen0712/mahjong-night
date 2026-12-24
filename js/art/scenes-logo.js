@@ -31,15 +31,15 @@ export default function logo() {
   const j = 'stroke-linejoin="miter" stroke-miterlimit="3"';
   let z = glow(360, 170, 370, '#ff4f5e', .34, 180);
   // 霓虹外框：缺口讓字頂出來
-  const fr = 'M150 44H58Q26 44 26 76V244Q26 276 58 276H110M610 276H662Q694 276 694 244V76Q694 44 662 44H640';
+  const fr = 'M170 40H46Q14 40 14 72V250Q14 282 46 282H120M600 282H676Q708 282 708 250V214';
   z += a.g(l(fr, '#ff4f5e', 22, 'opacity=".2"') + l(fr, K, 13) + l(fr, '#ff4f5e', 7.5) + l(fr, '#ffd8d0', 2.6), 'class="neon"');
   const fr2 = 'M170 296H550'; z += a.g(l(fr2, '#35c9b8', 18, 'opacity=".22"') + l(fr2, K, 11) + l(fr2, '#35c9b8', 6) + l(fr2, '#e0fff6', 2.2), 'class="neon"');
   // 聽
   z += a.at(44, 58, 1.02, a.at(5, 9, 1, p(glyph.ting, '#a02a34', 22, `${j} style="stroke:${K}"`) + p(glyph.ting, '#b8323c', 7, `${j} style="stroke:#b8323c"`)) + p(glyph.ting, K, 13, j) + p(glyph.ting, lin([[0, '#fff8e4'], [.52, '#ffe9b8'], [.53, '#ffc25c'], [1, '#ff9f3c']]).replace(/$/, ''), 0), 'transform-origin="0 0"');
   // 牌：刻在麻將牌上
-  z += a.at(262, 14, 1, a.g(rr(10, 14, 196, 262, 26, '#0c0a18', 0, 'opacity=".5" transform="translate(8 12)"') + rr(10, 22, 196, 262, 26, two('#23806a', '#124a3d', 0, .7), 7) + rr(6, 6, 196, 258, 26, two('#dcc39e', '#b8976e', 0, .8), 7) + rr(6, 0, 196, 250, 26, two('#fffaec', '#f0dcb8', 35, .84), 7) + l('M20 34V200', '#fff', 6) + a.at(23, 34, .82, a.at(3, 5, 1, p(glyph.pai, '#fff', 5, `${j} style="stroke:#fff"`)) + p(glyph.pai, '#d02f40', 5, `${j} style="stroke:#8a1730"`)) + l('M40 222h128', '#1c6b57', 6) + c(104, 222, 9, '#fff6e0', 0) + c(104, 222, 6, '#1c6b57', 0), 'transform="rotate(-5 104 130)"'));
+  z += a.at(262, 14, 1, a.g(rr(10, 14, 196, 262, 26, '#0c0a18', 0, 'opacity=".5" transform="translate(8 12)"') + rr(10, 22, 196, 262, 26, two('#23806a', '#124a3d', 0, .7), 7) + rr(6, 6, 196, 258, 26, two('#dcc39e', '#b8976e', 0, .8), 7) + rr(6, 0, 196, 250, 26, two('#fffaec', '#f0dcb8', 35, .84), 7) + l('M20 34V200', '#fff', 6) + a.at(23, 34, .82, a.at(3, 5, 1, p(glyph.pai, '#fff', 5, `${j} style="stroke:#fff"`)) + p(glyph.pai, '#7a1228', 7, `${j} style="stroke:#7a1228"`) + p(glyph.pai, lin([[0, '#e8404c'], [1, '#c42640']]), 0)) + l('M40 222h128', '#1c6b57', 6) + c(104, 222, 9, '#fff6e0', 0) + c(104, 222, 6, '#1c6b57', 0), 'transform="rotate(-5 104 130)"'));
   // 夜：霓虹管
-  z += a.at(480, 58, 1.02, p(glyph.ye, '#3a1230', 26, `${j} style="stroke:${K}"`) + a.g(p(glyph.ye, '#ff4f5e', 30, 'opacity=".2" style="stroke:#ff4f5e"') + p(glyph.ye, '#ff4f5e', 9, `${j} style="stroke:#ff4f5e"`) + p(glyph.ye, '#ffe6dc', 0) , 'class="neon"') );
+  z += a.at(478, 52, 1.03, p(glyph.ye, '#3a1230', 26, `${j} style="stroke:${K}"`) + a.g(p(glyph.ye, '#ff4f5e', 30, 'opacity=".2" style="stroke:#ff4f5e"') + p(glyph.ye, '#ff4f5e', 9, `${j} style="stroke:#ff4f5e"`) + p(glyph.ye, '#ffe6dc', 0) , 'class="neon"') );
   // 月牙與星
   z += a.g(p('M664 10a27 27 0 1 0 22 41a23 23 0 0 1 -22 -41Z', two('#ffe08a', '#ffb84d', 40, .6), 5) + p('M622 22l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4ZM244 20l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z', '#fff3dc', 0), 'class="lamp"');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="logo" viewBox="0 0 720 320" role="img" aria-label="聽牌夜"><defs>${a.defs}</defs><g stroke="${K}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${z}</g></svg>`;
