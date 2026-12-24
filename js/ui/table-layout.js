@@ -10,7 +10,7 @@ export function layout(W, H, { rows = 2, sat = 0, sab = 0, sal = 0, sar = 0 } = 
     W, H, sat, sab, sal, sar, wide, two, small, hw, hh, gap, lift,
     topH: wide ? 0 : 48, oppH: wide ? (H < 480 ? 42 : 66) : small ? 48 : 58,
     barH: wide ? (H < 480 ? 50 : 60) : 54, stripH: wide ? 0 : small ? 36 : 42,
-    sideW: wide ? Math.max(118, Math.min(210, iw * .155)) : 56,
+    sideW: wide ? Math.max(118, Math.min(210, iw * .155)) : iw >= 384 ? 62 : 58,
   };
   L.handH = (two ? 2 : 1) * hh + (two ? 4 : 0) + lift + 6 + sab;
   L.bottomH = L.handH + L.barH + L.stripH;
@@ -32,7 +32,7 @@ export function layout(W, H, { rows = 2, sat = 0, sab = 0, sal = 0, sar = 0 } = 
   const free = L.midW - 2 * best.sc * best.w - 2 * g;
   L.river = best; L.cap = CAP; L.ctr = Math.min(free, wide ? 150 : 132, best.sr * best.h);
   L.blockW = 2 * best.sc * best.w + L.ctr + 2 * g; L.g = g;
-  L.meldW = wide ? (H < 480 ? 17 : 27) : 17;
+  L.meldW = wide ? (H < 480 ? 17 : 27) : (L.sideW - 4) / 3;
   return L;
 }
 /** 手牌每張的位置：回傳 [{id,x,y}]（相對手牌區左上，y 為上緣） */

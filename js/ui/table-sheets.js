@@ -2,7 +2,7 @@
 import { WINDS } from '../tiles.js';
 import { CHAR_BY_ID } from '../content.js';
 import { t, tk, meldHtml, pic, pts } from './table-view.js';
-import { actionText } from './table-hints.js';
+import { actionText, plain } from './table-hints.js';
 import { sheet, esc, applyAudio } from './app.js';
 import { data, save } from '../store.js';
 
@@ -15,7 +15,7 @@ export function menuSheet({ onChange, onLeave, onClose, retry }) {
   const h = sheet({
     title: '休息一下', onClose, html: `<div class="row"><button class="btn ghost press" data-leave>${retry ? '結束重打' : '離開牌桌'}</button><button class="btn main press" data-close>繼續打牌</button></div><p class="muted">${retry ? '重打不會影響戰績。' : '離開會自動保留這一局，隨時可以接著打。'}</p>
       ${seg('speed', '速度', SPEEDS, s.speed)}${seg('tap', '出牌方式', [['double', '點兩下'], ['single', '點一下']], s.tap)}${seg('rows', '直式手牌', [[2, '兩排（大）'], [1, '一排']], s.rows)}
-      <div>${sw('hints', '聽牌與進張提示', s.hints)}${sw('coach', '每一手的即時評語', s.coach)}${sw('danger', '標示安全牌與危險牌', s.danger)}</div>
+      <div>${sw('hints', '提示聽牌和有用的牌', s.hints)}${sw('coach', '每一手的即時評語', s.coach)}${sw('danger', '標示安全牌與危險牌', s.danger)}</div>
       <div class="set"><b>音樂</b><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-vol="music" aria-label="音樂音量"></div><div class="set"><b>音效</b><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-vol="sfx" aria-label="音效音量"></div>
       <button class="btn ghost press" data-tai>台數表</button>`,
   });
@@ -53,7 +53,7 @@ export function coachSheet({ advice, view: v, waits, act, live }) {
   if (!live) return sheet({ title: '教練', html: wt || '<p>現在還沒輪到你。輪到你選牌或有牌可以叫的時候，再來問我。</p><p class="muted">等待時可以先看看別人打了什麼、收了什麼花色。</p>' });
   const ops = (advice.options || []).filter(o => o.action).slice(0, 6); if (!ops.some(o => same(o.action, advice.best))) ops.unshift({ action: advice.best, label: '', why: '' });
   ops.sort((a, b) => same(b.action, advice.best) - same(a.action, advice.best));
-  const h = sheet({ title: '教練怎麼看', html: `${wt}<div class="list">${ops.slice(0, 5).map((o, i) => `<div class="ad ${i ? '' : 'best'}"><span class="ts">${actTiles(o.action, v)}</span><b>${esc(actionText(o.action, v))}</b>${i ? '<span></span>' : `<button class="btn small main press" data-do>就這樣打</button>`}<p>${esc(o.why || o.label || '')}</p></div>`).join('')}</div>` });
+  const h = sheet({ title: '教練怎麼看', html: `${wt}<div class="list">${ops.slice(0, 5).map((o, i) => `<div class="ad ${i ? '' : 'best'}"><span class="ts">${actTiles(o.action, v)}</span><b>${esc(actionText(o.action, v))}</b>${i ? '<span></span>' : `<button class="btn small main press" data-do>就這樣打</button>`}<p>${esc(plain(o.why || o.label))}</p></div>`).join('')}</div>` });
   h.el.querySelector('[data-do]')?.addEventListener('click', () => { h.close(); act(ops[0].action); });
   return h;
 }

@@ -47,4 +47,6 @@ export function actionText(a, v) {
   }
   return '';
 }
+/** 教練的說明改成白話：不讓新手看到「進張」 */
+export const plain = s => String(s || '').replace(/進張差不多/g, '有用的牌差不多').replace(/([一二三四五六七八九\d]+)種進張/g, '$1種有用的牌').replace(/進張/g, '有用的牌');
 export const kindCount = (ids, k) => counts(ids)[k];

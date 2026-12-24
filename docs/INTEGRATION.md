@@ -34,3 +34,8 @@
 - story：`go('story',{part:'prologue'|'before'|'boss'|'after'|'ending', venue, next:{name,params}})` 播完或跳過後 replace 到 next。
 - drill：`go('drill',{kind?, leaks?})`。replay：`go('replay',{handId, step?})`，頁內「從這裡重打」→ `go('table',{mode:'retry', retry:{handId, step}})`。重打不計經驗與戰績，結束後顯示與原本的比較。
 - 牌面用 `mountSprite()` 一次後 `tileFace(kind)`。場景與頭像 SVG 很大，只在需要時產生並快取字串。
+
+## 存檔耐用度（js/store.js）
+- 讀檔一律經 `clean()`：型別不對用預設值、舊版缺欄位補上、損毀的進行中牌局丟棄；JSON 壞掉時改讀 `tingpai-night-v1-bak`（上次正常開啟時的備份，不含牌局）。
+- localStorage 滿了或被禁用 → 進度改存 IndexedDB（id `~save`），下次開啟以較新者為準；兩者都不行才只留在記憶體並提示玩家。
+- 牌譜只留最新 `MAX_HANDS`（300）局，約 2MB。續玩時 `repair(m)` 檢查 144 張牌是否完好，壞了先重播紀錄救回，不行就保留點數重發這局。

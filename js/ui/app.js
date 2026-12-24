@@ -20,6 +20,7 @@ export async function go(name, params = {}, opts = {}) {
   if (cur && !opts.replace && !opts.back) stack.push({ name: cur.name, params: cur.params });
   if (name === 'title') stack = [];
   const root = document.createElement('main'); root.className = 'screen screen-' + name; root.id = 'screen';
+  if (cur) { root.style.pointerEvents = 'none'; setTimeout(() => { root.style.pointerEvents = ''; }, 250); }   // 連點換頁時，多出來的那一下不要按到新頁的按鈕
   document.getElementById('app').replaceChildren(root);
   cur = { name, params, view: null };
   try { cur.view = mod.mount(root, params) || {}; } catch (e) { report(e); if (name !== 'title') { toast('畫面出了點狀況，已回到首頁'); go('title'); } else if (data().match || data().retry) { data().match = data().retry = null; save(); go('title'); } else root.innerHTML = '<div class="empty stack"><p>首頁沒開成功。</p><button class="btn main press" onclick="location.reload()">重新整理</button></div>'; }

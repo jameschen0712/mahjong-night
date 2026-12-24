@@ -761,7 +761,7 @@ export function taiList(el, items) {
   if (!el) return Promise.resolve();
   const sum = its.reduce((a, b) => a + (Number(b.tai) || 0), 0);
   const wrap = D.createElement('div');
-  wrap.className = `fx-tai${its.length > 6 ? ' two' : ''}`;
+  wrap.className = `fx-tai${its.length > 3 ? ' two' : ''}`;
   const rows = its.map((it) => {
     const r = D.createElement('div'); r.className = 'fx-tai-row';
     const a = D.createElement('span'); a.textContent = it.name;
@@ -800,8 +800,8 @@ export function taiList(el, items) {
   }, () => { total.textContent = sum; }, [el, 'tai']);
 }
 
-/** 銅錢由付款者飛向收款者，兩端浮出 −n / +n。 */
-export function pointsTo(fromEl, toEl, n) {
+/** 銅錢由付款者飛向收款者，兩端浮出 −n / +n。多筆同時付時用 {minus, plus} 指定合計字樣，0 表示不顯示。 */
+export function pointsTo(fromEl, toEl, n, { minus = n, plus = n } = {}) {
   n = Math.abs(Number(n) || 0);
   return run(3000, async (j) => {
     const A = pose(fromEl), B = pose(toEl), v = view();
@@ -814,14 +814,14 @@ export function pointsTo(fromEl, toEl, n) {
         { transform: 'translate(0px,-10px) scale(1)', opacity: 1, offset: 0.28 }, { transform: 'translate(0px,-16px) scale(1)', opacity: 1, offset: 0.78 }, { transform: 'translate(0px,-34px) scale(1)', opacity: 0 },
       ], { duration: 900 });
     };
-    label(A, `−${num(n)}`, 'minus');
+    if (minus) label(A, `−${num(minus)}`, 'minus');
     const c = clamp(Math.round(5 + n / 60), 6, 20), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, px = -(B.y - A.y), py = B.x - A.x;
     for (let i = 0; i < c; i++) {
       const k = rnd(-0.32, 0.32);
       emit({ x: A.x, y: A.y, path: [A.x + rnd(-10, 10), A.y + rnd(-10, 10), mx + px * k, my + py * k - 40, B.x + rnd(-8, 8), B.y + rnd(-8, 8)], life: 0.42, delay: i * 0.024, s0: 15, s1: 20, img: coinSp(), flip: rnd(9, 16), ph: rnd(6), rot: rnd(6), fade: 0.05, end: (p) => spray('spark', p.x, p.y, 2, 0.5) });
     }
     await j.wait(isReduced() ? 60 : 400);
-    const lab = label(B, `+${num(n)}`, 'plus');
+    const lab = plus ? label(B, `+${num(plus)}`, 'plus') : null;
     if (!j.done && B.el) j.anim(B.el, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 220, fill: 'none', composite: 'add' });
     await j.wait(isReduced() ? 100 : 260);
     j.go();
@@ -892,8 +892,8 @@ export function starReveal(els) {
 /* ───────── 對話框 ───────── */
 
 const bubbles = new Map();
-/** 對話框約 2.2 秒後消失才 resolve，一般不需 await。同座位新話蓋舊話。 */
-export function speech(seatEl, text) {
+/** 對話框約 2.2 秒後消失才 resolve，一般不需 await。同座位新話蓋舊話。polite：找不到不擋牌的位置就不說。 */
+export function speech(seatEl, text, { polite = false } = {}) {
   return run(4500, async (j) => {
     const v = view(), p = pose(seatEl);
     const b = j.el('fx-speech');
@@ -903,7 +903,7 @@ export function speech(seatEl, text) {
     const bad = [];
     let marked = [];
     try { marked = [...D.querySelectorAll(avoidSel)]; } catch (e) { /* 選擇器無效 */ }
-    for (const e of marked) { const r = e.getBoundingClientRect(); if (r.width) bad.push([r.left - v.x, r.top - v.y, r.right - v.x, r.bottom - v.y, 4]); }
+    for (const e of marked) { const r = e.getBoundingClientRect(); if (r.width) bad.push([r.left - v.x, r.top - v.y, r.right - v.x, r.bottom - v.y, +e.dataset?.fxAvoid || 4]); }
     if (!marked.length) bad.push([0, v.h * 0.74, v.w, v.h, 4]); // 未標記時保留下方手牌區
     bad.push([p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2, 2]);
     bubbles.forEach((r) => bad.push([...r, 3]));
@@ -912,6 +912,7 @@ export function speech(seatEl, text) {
     const cand = [
       ['up', p.x + side * w * 0.28, p.y - p.h / 2 - g - h / 2], ['down', p.x + side * w * 0.28, p.y + p.h / 2 + g + h / 2],
       ['right', p.x + p.w / 2 + g + w / 2, p.y], ['left', p.x - p.w / 2 - g - w / 2, p.y],
+      ['right', p.x + p.w / 2 + g + w / 2, p.y + h * 0.9], ['left', p.x - p.w / 2 - g - w / 2, p.y + h * 0.9],
       ['up', p.x + side * w * 0.28, p.y - p.h / 2 - g * 2 - h * 1.5], ['down', p.x + side * w * 0.28, p.y + p.h / 2 + g * 2 + h * 1.5],
     ];
     cand.forEach(([d, cx, cy], i) => {
@@ -921,6 +922,7 @@ export function speech(seatEl, text) {
       for (const q of bad) cost += Math.max(0, Math.min(R[2], q[2]) - Math.max(R[0], q[0])) * Math.max(0, Math.min(R[3], q[3]) - Math.max(R[1], q[1])) * q[4];
       if (!best || cost < best.cost) best = { cost, d, x, y, R };
     });
+    if (polite && best.cost > 6500) { b.remove(); return; }
     b.style.left = `${best.R[0]}px`; b.style.top = `${best.R[1]}px`;
     const { d, x, y } = best, tx = clamp(p.x - best.R[0], 20, w - 20), ty = clamp(p.y - best.R[1], 16, h - 16);
     const flip = p.x < x ? -1 : 1;

@@ -69,7 +69,7 @@
 .fx-tai-row b { flex: none; font-size: 20px; color: #ffb84d; font-variant-numeric: tabular-nums; }
 .fx-tai i { font-style: normal; font-size: 12px; margin-left: 2px; opacity: .85; }
 .fx-tai-total { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; padding-top: 4px; font-weight: 800; }
-.fx-tai-total strong { display: inline-block; min-width: 1.2em; text-align: center; font: 900 44px/1 var(--fx-brush); color: #ffd65c; text-shadow: 0 3px 0 #a01030, 0 5px 0 #1a1420; font-variant-numeric: tabular-nums; }
+.fx-tai-total strong { display: inline-block; min-width: 1.2em; text-align: right; font: 900 44px/1 var(--fx-brush); color: #ffd65c; text-shadow: 0 3px 0 #a01030, 0 5px 0 #1a1420; font-variant-numeric: tabular-nums; }
 .fx-pts { position: absolute; z-index: 6; width: 180px; text-align: center; font: 900 26px/40px var(--fx-sans); font-variant-numeric: tabular-nums; }
 .fx-pts::before, .fx-combo-n::before { content: attr(data-t); position: absolute; inset: 0; z-index: -1; color: #1a1420; -webkit-text-stroke: 7px #1a1420; }
 .fx-pts, .fx-combo-n { isolation: isolate; }
@@ -83,7 +83,7 @@
 
 /* ── 對話框 ── */
 .fx-speech { position: absolute; z-index: 5; width: max-content; max-width: min(220px, 62vw); padding: 8px 13px; border: 2.5px solid #1a1420; border-radius: 16px 18px 15px 19px; background: #fff3dc; color: #1a1420; font: 700 15px/1.45 var(--fx-sans); box-shadow: 2px 3px 0 rgba(26, 20, 32, .45); will-change: transform, opacity; }
-.fx-speech span { overflow-wrap: anywhere; }
+.fx-speech span { overflow-wrap: anywhere; text-wrap: balance; display: block; }
 .fx-tail { position: absolute; width: 26px; height: 21px; }
 
 /* ════ 通用 class ════ */

@@ -30,21 +30,21 @@ export function meldHtml(m, i) {
 
 export class View {
   constructor(root, m, opt) {
-    this.root = root; this.m = m; this.opt = opt; this.sel = null; this.moods = {};
+    this.root = root; this.m = m; this.opt = opt; this.sel = null; this.moods = {}; this.fresh = new Set();
     const v = VENUE_BY_ID[m.venue], skin = opt.skin && opt.skin !== 'auto' ? opt.skin : v?.skin || 'classic';
     root.innerHTML = `<div class="tb" data-fx-shake data-mode="${m.mode}">
       <div class="tb-scene">${still('s' + m.venue, () => scene(m.venue), 900, 1600)}</div><div class="tb-thumb">${still('t' + m.venue, () => thumb(m.venue), 400, 220)}</div>
       <div class="tb-cloth">${still('k' + skin, () => tableSkin(skin), 600, 820)}</div>
       <canvas class="tb-amb" aria-hidden="true"></canvas>
       <div class="tb-tap" data-tap></div>
-      <div class="tb-menu"><button class="icon-btn dark press" data-a="menu" aria-label="選單">${icon('gear')}</button><div class="tb-info" data-info></div></div>
-      <div class="tb-tools"><button class="tool press" data-a="nocall" aria-pressed="false" aria-label="不吃碰">不吃碰</button><button class="tool press" data-a="speed" aria-label="速度"></button><button class="tool hint press" data-a="coach" aria-label="教練提示">${icon('hint')}<span>教練</span></button></div>
+      <div class="tb-menu" data-fx-avoid="60"><button class="icon-btn dark press" data-a="menu" aria-label="選單">${icon('gear')}</button><div class="tb-info" data-info></div></div>
+      <div class="tb-tools" data-fx-avoid="60"><button class="tool press" data-a="nocall" aria-pressed="false" aria-label="不吃碰">不吃碰</button><button class="tool press" data-a="speed" aria-label="速度"></button><button class="tool hint press" data-a="coach" aria-label="教練提示">${icon('hint')}<span>教練</span></button></div>
       ${[1, 2, 3].map(s => `<section class="sp s${s}" data-seat="${s}" aria-label="${esc(CHAR_BY_ID[m.seats[s - 1]]?.name || '')}">
         <button class="who press" data-a="opp" data-seat="${s}" aria-label="${esc(CHAR_BY_ID[m.seats[s - 1]]?.name || '')}的資訊"><span class="av" data-av="${s}"></span><span class="wd" data-wind="${s}"></span></button>
         <div class="nm"><b>${esc(CHAR_BY_ID[m.seats[s - 1]]?.name || '')}</b><span class="pt num" data-pt="${s}"></span></div>
         <div class="fl" data-fl="${s}"></div><div class="ms" data-ms="${s}"></div><div class="bks" data-bk="${s}"></div></section>`).join('')}
       <div class="mid"><div class="rv r2" data-rv="2"></div><div class="mr"><div class="rv r3" data-rv="3"></div><div class="ctr" data-ctr><div class="cmp">${[0, 1, 2, 3].map(s => `<i class="w w${s}" data-w="${s}"></i>`).join('')}<b class="num" data-left></b></div><div class="rd" data-rd></div></div><div class="rv r1" data-rv="1"></div></div><div class="rv r0" data-rv="0"></div></div>
-      <div class="strip" data-fx-avoid><div class="me" data-av="0"><span class="wd" data-wind="0"></span><span class="pt num" data-pt="0"></span><span class="cb num" data-combo></span></div><div class="fl" data-fl="0"></div></div>
+      <div class="strip" data-fx-avoid><div class="me" data-av="0"><span class="wd" data-wind="0"></span><span class="pt num" data-pt="0"></span><span class="cb num" data-combo></span></div><div class="clm" data-clm hidden></div><div class="fl" data-fl="0"></div></div>
       <div class="ms mine" data-ms="0" data-fx-avoid></div>
       <div class="hand" role="group" aria-label="你的手牌" data-fx-avoid></div>
       <div class="acts" data-fx-avoid><div class="msg" data-msg aria-live="polite"></div><div class="ab" data-ab></div></div>
@@ -113,7 +113,7 @@ export class View {
     list.forEach((x, i) => {
       let c = el.children[i];
       if (!c || +c.dataset.id !== x.id) { const h = t(x.id, '', ` data-id="${x.id}"`); if (c) c.outerHTML = h; else el.insertAdjacentHTML('beforeend', h); c = el.children[i]; }
-      c.classList.toggle('gone', !!x.claimed); c.classList.remove('last');
+      c.classList.toggle('gone', !!x.claimed); c.classList.toggle('fresh', this.fresh.has(x.id)); c.classList.remove('last');
     });
     if (L) {   // 牌太多就把這家的牌河縮小一點，永遠不會蓋到別人
       const { w, sc, tp, sr, tr } = L.river, W = (s % 2 ? sc : tp) * w, R = s % 2 ? sr : tr; let rw = w;
@@ -149,6 +149,11 @@ export class View {
     this.$('[data-rd]').innerHTML = `<b>${name}</b>${s.streak ? `<span>連${s.streak}</span>` : ''}`;
     const goal = m.mode === 'retry' ? '重打練習' : m.hands.type === 'round' ? `第 ${m.handNo} 局・打${m.hands.n === 1 ? '一' : m.hands.n}圈` : `第 ${m.handNo}／${m.hands.n} 局`;
     this.$('[data-info]').innerHTML = `<b>${esc(m.mode === 'boss' ? '魔王桌' : VENUE_BY_ID[m.venue]?.name || '')}</b><span>${goal}</span>`;
+  }
+  /** 有牌可叫時，寫清楚是誰打了哪一張 */
+  claim(from, id, kong) {
+    const el = this.$('[data-clm]'), on = from != null; this.tb.classList.toggle('claiming', on); el.hidden = !on;
+    if (on) el.innerHTML = `${t(id)}<span>${esc(CHAR_BY_ID[this.m.seats[from - 1]]?.name || '')}${kong ? '加槓' : '打的'}</span>`;
   }
   points(p) { p.forEach((x, s) => { const e = this.$(`[data-pt="${s}"]`); e.textContent = pts(x); e.classList.toggle('neg', x < 0); }); }
   combo(n) { const e = this.$('[data-combo]'); e.textContent = n >= 2 ? `手感 ${n}` : ''; }
