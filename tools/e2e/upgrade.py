@@ -81,7 +81,9 @@ with sync_playwright() as p:
     t.g.locator('label:has([data-sw="flowerWin"])').click() if t.g.locator('[data-sw="flowerWin"]').count() else None
     t.go('story', {'part': 'before', 'venue': 'yard'}); t.g.click('[data-skip]'); t.on('career')
     SEAT = ['ming', 'grandma', 'meiling']
-    for m in [{'mode': 'career', 'venue': 'yard', 'hands': {'type': 'hands', 'n': 4}}, {'mode': 'boss', 'venue': 'yard', 'hands': {'type': 'hands', 'n': 4}}, {'mode': 'free', 'seats': SEAT, 'hands': {'type': 'hands', 'n': 3}, 'seed': 77}]: ok('舊版打完一場 ' + m['mode'], t.match(m)); t.go('title')
+    for m in [{'mode': 'career', 'venue': 'yard', 'hands': {'type': 'hands', 'n': 4}}, {'mode': 'boss', 'venue': 'yard', 'hands': {'type': 'hands', 'n': 4}}]: ok('舊版打完一場 ' + m['mode'], t.match(m)); t.go('title')
+    # 自動打牌太準，可能一個失誤都沒有；這場先親手亂打 5 手，一定有失誤的牌譜可以驗
+    ok('親手亂打', t.part({'mode': 'free', 'seats': SEAT, 'hands': {'type': 'hands', 'n': 3}, 'seed': 77}, 5) == 5); t.g.evaluate("__mj.speed(10);__mj.autoplay(true)"); ok('舊版打完一場 free', t.until("__mj.state()?.status==='over'", 200000)); t.g.evaluate("__mj.autoplay(false);__mj.speed(1)"); t.go('title')
     t.go('drill', {'kind': 'mix'})
     for i in range(5):
         t.g.wait_for_selector('.dr-hand [data-id]:not(:disabled), .dr-o:not(:disabled), [data-ok]', timeout=30000); t.g.wait_for_timeout(200); q = t.g.locator('.dr-o:not(:disabled)'); (q.first if q.count() else t.g.locator('.dr-hand .t:not(.dimmed):not(:disabled), .dr-hand button:not(.dimmed):not(:disabled)').first).click()
