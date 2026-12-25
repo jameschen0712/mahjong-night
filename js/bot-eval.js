@@ -17,7 +17,7 @@ export const W = {
   haz: 0.13, haz0: 0.012, hazGrow: 0.04, claim: 0.6, ron: 0.8, phi0: 0.25, phi1: 0.075, gclaim: 0.6,
 };
 
-export const BASE_STYLE = { tai: 1, risk: .7, future: .4, meld: 0, plan: 0.6, depth: 1, wide: 4, closed: 0 };
+export const BASE_STYLE = { tai: 1, risk: .7, future: .4, meld: 0, plan: 0.6, depth: 1, wide: 4, closed: 0, look: 1, back: .35 };
 
 // ---- 局面整理 ----
 export function readTable(view) {
@@ -112,6 +112,7 @@ export class Planner {
     // Tnow：現在打牌之後還能摸幾次；T：若是在回應別人的牌而選擇「過」，還能摸幾次
     const d = v.phase === 'claim' && v.last ? (tb.me - v.last.from + 4) % 4 : 4;
     this.Tnow = Math.min(20, v.left >> 2); this.T = Math.max(this.Tnow, Math.min(21, (v.left + 4 - d) >> 2));
+    this.curves = new Map(); this.reached = new Map(); this.useful = new Map();
     this.phi = Float64Array.from({ length: this.T + 1 }, (_, t) => Math.min(1, W.phi0 + W.phi1 * t)); // 越晚大家越小心，吃碰與放槍胡都變少
     this.memo = [new Map(), new Map(), new Map(), new Map()];   // 依展開深度分開記
     // hz[t]：還剩 t 次摸牌的那一巡，別人先胡（或局終）的機率
@@ -191,7 +192,7 @@ export class Planner {
         a[t] = c * (vt + vr * f) + Math.max(0, 1 - w * c - this.hz[t]) * a[t - 1];
       }
     } else if (s > 0 && s <= depth) this.step(h, m, ks, a, depth);
-    else if (s > 0) this.guess(h, m, ks, s, a);
+    else if (s > 0) (this.st.look ? this.guess2 : this.guess).call(this, h, m, ks, s, a);
     memo.set(key, a);
     return a;
   }
@@ -241,6 +242,39 @@ export class Planner {
     const { left, U } = this.tb; let u = 0, uc = 0; for (const k of ks) { u += left[k]; uc += left[k] * (h.c[k] >= 2 ? 3 : k < 27 ? .7 : 0) * W.claim; }
     const T = this.T, nx = this.G[s - 1], v = this.taiGuess(h.c, m);
     for (let t = 1; t <= T; t++) { const p = Math.min(.85, (u + uc * this.phi[t]) / U); a[t] = p * nx[t - 1] * v + Math.max(0, 1 - p - this.hz[t]) * a[t - 1]; }
+  }
+  // 差 s 張、有 u 張有用時的胡牌機率曲線（之後當作一般手牌）
+  curve(s, u) {
+    const key = s * 256 + u; let a = this.curves.get(key); if (a) return a;
+    const T = this.T, U = this.tb.U; a = new Float64Array(T + 1);
+    for (let t = 1; t <= T; t++) { const p = Math.min(.85, u / U * (1 + this.phi[t] * (s ? W.gclaim : 3 * W.ron))); a[t] = p * (s ? this.G[s - 1][t - 1] : 1) + Math.max(0, 1 - p - this.hz[t]) * a[t - 1]; }
+    this.curves.set(key, a); return a;
+  }
+  // 手上多一張時，打掉一張後最多能留下幾張有用的牌
+  reach(h) {
+    const key = h.hash * 8 + h.need; let best = this.reached.get(key); if (best != null) return best;
+    const ds = [], ks = [], { left } = this.tb; h.spare(ds); best = 0;
+    for (const d of ds) {
+      h.sub(d); const k2 = h.hash * 8 + h.need; let u = this.useful.get(k2);
+      if (u == null) { h.improve(ks); u = 0; for (const k of ks) u += left[k]; this.useful.set(k2, u); }
+      h.add(d); if (u > best) best = u;
+    }
+    this.reached.set(key, best); return best;
+  }
+  // 差得還遠時：每張有用的牌摸進來之後「還剩多寬」都算，不會為了有用張數多就倒退
+  guess2(h, m, ks, s, a) {
+    const { left, U } = this.tb, T = this.T, list = []; let tot = 0, totC = 0;
+    for (const k of ks) {
+      if (!left[k]) continue; const p = left[k] / U, pc = p * W.claim * (h.c[k] >= 2 ? 3 : k < 27 && this.canChi(h, k) ? 1 : 0);
+      h.add(k); const C = this.curve(s - 1, this.reach(h)); h.sub(k);
+      tot += p; totC += pc; list.push([p, pc * (m.open ? .97 : .88) * (1 - this.st.closed), C]);
+    }
+    const v = this.taiGuess(h.c, m);
+    for (let t = 1; t <= T; t++) {
+      const f = this.phi[t], q = tot + totC * f, sc = q > .85 ? .85 / q : 1; let x = 0;
+      for (const [p, pc, C] of list) x += (p + pc * f) * C[t - 1];
+      a[t] = x * sc * v + Math.max(0, 1 - q * sc - this.hz[t]) * a[t - 1];
+    }
   }
   taiGuess(c, m) {
     let tai = 1.3 + m.tai + this.fixed + (m.open ? 0 : .8);
@@ -304,12 +338,20 @@ export function discardOptions(pl, h, meldList, { skip } = {}) {
     o.win = pl.value(h, m, dp)[T];
     const p = o.shanten > 0 ? pl.plan(h, m) : 0;
     if (p > o.win) { o.win = p; o.plan = true; }
+    else if (o.shanten > bestS) o.win *= Math.max(0, 1 - st.back * (o.shanten - bestS));   // 倒退要有明顯好處才值得
     h.add(o.kind);
     o.risk = tb.risk[o.kind] * st.risk; o.prob = tb.prob[o.kind];
     o.net = settle(pl, o.win, o.shanten);
-    o.value = o.net * (1 - Math.min(.6, o.prob)) - o.risk;
+    o.value = o.net * (1 - Math.min(.6, o.prob)) - o.risk + (st.back ? idle(pl, h.c, o.kind) : 0);
   }
   return out.sort((a, b) => b.value - a.value || b.total - a.total);
+}
+// 差不多好的時候，先丟沒人作伴的牌：客風、有台的字牌、邊邊的數字
+function idle(pl, c, k) {
+  if (c[k] > 1) return 0;
+  if (k >= 27) return honorTai(k, pl.seat, pl.round) ? .3 : .9;
+  const n = k % 9; if ((n && c[k - 1]) || (n > 1 && c[k - 2]) || (n < 8 && c[k + 1]) || (n < 7 && c[k + 2])) return 0;
+  return n === 0 || n === 8 ? .6 : n === 1 || n === 7 ? .45 : .2;
 }
 // 續攻的淨值：扣掉之後硬衝的風險；不划算就會收手，所以不會低於 0（但保留一點排序用的餘溫）
 export function settle(pl, win, s) {
@@ -348,7 +390,9 @@ export function evaluate(view, legal, style = BASE_STYLE) {
         const c2 = c.slice(); for (const i of a.ids) c2[kindOf(i)]--;
         const h2 = new Hand(c2, melds.length + 1), p2 = pl;
         const o = discardOptions(p2, h2, [...melds, { type: a.t, tiles: a.t === 'pong' ? [k * 4] : [Math.min(k, ...a.ids.map(kindOf)) * 4] }])[0];
-        res.push({ ...o, action: a, then: o.kind, value: o.value + style.meld });
+        // 手上已經有三張還拿去碰，等於浪費；沒有更接近聽牌就不碰
+        const waste = a.t === 'pong' && c[k] >= 3 && o.shanten >= s ? Math.max(4, settle(pl, w, s) * .1) : 0;
+        res.push({ ...o, action: a, then: o.kind, value: waste ? Math.min(o.value + style.meld, settle(pl, w, s) - waste) : o.value + style.meld });
       }
     }
   }
@@ -357,7 +401,7 @@ export function evaluate(view, legal, style = BASE_STYLE) {
 }
 // 槓：多摸一張，手牌少一組
 function kongOption(pl, action, c, melds, risk) {
-  const h = new Hand(c, melds.length), m = pl.setMelds(melds), ks = [], s = h.improve(ks), v = pl.value(h, m, pl.st.depth), T = pl.Tnow;
+  const h = new Hand(c, melds.length), m = pl.setMelds(melds), ks = [], s = h.improve(ks), T = pl.Tnow, v = pl.value(h, m, pl.st.depth)[T];
   // 立刻補一張：摸到有用的牌就直接前進
   let p = 0, gain = 0; const { left, U } = pl.tb;
   for (const k of ks) {
@@ -365,6 +409,6 @@ function kongOption(pl, action, c, melds, risk) {
     if (s === 0) gain += q * pl.price(h.c, m, k, ks.length)[1]; else gain += q * pl.bestAfter(h, m, pl.st.depth)[Math.max(0, T - 1)];
     h.sub(k);
   }
-  const win = Math.max(gain + (1 - p) * v[T], s > 0 ? pl.plan(h, m) : 0);
+  const win = Math.max(gain + (1 - p) * v, s > 0 ? pl.plan(h, m) : 0);
   return { action, shanten: s, kinds: ks.map(k => ({ k, left: left[k] })), total: ks.reduce((x, k) => x + left[k], 0), win, risk, value: settle(pl, win, s) - risk };
 }

@@ -184,3 +184,9 @@ body:has(.screen-tutorial) #toast { top: 35% !important; }
 .dr-r .lift { border-radius: 4px; box-shadow: 0 0 0 1.5px rgba(255, 184, 77, .75); }
 @media (max-height: 720px) and (max-width: 700px) { .dr-foot:not(:has(.btn)) { min-height: 40px; } .dr-tip { min-height: 30px; } .screen-drill:has(.dr-table) .dr-tip { display: none; } .screen-drill:has(.dr-table) .dr-foot:not(:has(.btn)) { min-height: 0; } }
 @media (max-width: 380px) { .dr-r .tiles { --tw: 18px !important; } }
+
+/* 教學的認牌步驟：牌放大、桌面有燈光，不要空空一片 */
+.screen-tutorial.lone { background: radial-gradient(60% 34% at 50% 56%, rgba(255, 214, 140, .3), rgba(255, 214, 140, 0)), radial-gradient(110% 60% at 50% 50%, #237a63, #124a40 70%, #0d2f2c); --tuw: min(calc((100vw - 74px) / 6), 60px); }
+.lone .tu-desk { margin-top: 18px; } .lone .tu-groups { gap: 12px; } .lone .tu-groups > span { padding: 8px 7px; background: rgba(6, 40, 34, .35); }
+.lone .tu-row { gap: 6px; max-width: calc(var(--tw) * var(--per) + var(--per) * 6px + 4px); }
+@media (max-height: 480px) { .lone .tu-row { max-width: none; --tw: 46px !important; } }   /* 橫式手機：排成一列才不用捲 */

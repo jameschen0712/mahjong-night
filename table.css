@@ -68,10 +68,12 @@
 .mid { position: absolute; z-index: 3; pointer-events: none; left: var(--sal); right: var(--sar); top: var(--midy); height: var(--midh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--g); }
 .rv { --h: calc(var(--rw) * 4 / 3); display: flex; flex-wrap: wrap; align-content: flex-start; } .rv .t { width: var(--rw); height: var(--h); }
 .r0, .r2 { width: calc(var(--topw) + .6px); flex: none; } .r2 { flex-wrap: wrap-reverse; }
-.r0 { min-height: calc(var(--rw) * 8 / 3); } .r2 { min-height: calc(var(--rw) * 8 / 3); }
+.r0, .r2 { min-height: var(--toph3); }
+/* 桌面上淡淡的牌河格，開局時也看得出誰的牌會放哪 */
+.tb:not(.wide) .rv { position: relative; } .tb:not(.wide) .rv::before { content: ""; position: absolute; z-index: -1; inset: -3px; border-radius: 10px; background: rgba(12, 10, 24, .13); box-shadow: inset 0 0 0 1.5px rgba(255, 243, 220, .07); }
 .mr { display: flex; gap: var(--g); flex: none; } .r1, .r3 { width: calc(var(--sw) + .6px); height: var(--sh); }
 .rv .t { transition: opacity .2s; } .rv .t.gone { opacity: .32; }
-.rv .t.last { z-index: 3; } .rv .t.last > svg { transform: scale(1.3); } .rv .t.fresh:not(.last):not(.gone)::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: 5px; box-shadow: 0 0 0 2px var(--lamp); }
+.rv .t > svg { transition: transform .15s; } .rv .t.last { z-index: 3; } .rv .t.last > svg { transform: scale(1.3); } .rv .t.fresh:not(.last):not(.gone)::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: 5px; box-shadow: 0 0 0 2px var(--lamp); }
 .rv .t.last.gone > svg { transform: none; } .rv .t.last.gone::after { display: none; }
 .small .clm .t { width: 24px; height: 32px; }
 .rv .t.last::after { content: ""; position: absolute; inset: -17%; border: 3px solid var(--neon); border-radius: 7px; box-shadow: 0 0 0 1.5px var(--line), 0 0 10px 2px rgba(255, 79, 94, .8); animation: tb-last 1s ease-in-out infinite alternate; }
@@ -91,12 +93,12 @@
 .strip .fl .t { width: 15px; height: 20px; } .strip .fl { flex-wrap: nowrap; }
 .mine { position: absolute; z-index: 5; right: calc(var(--sar) + 8px); bottom: calc(var(--handh) + var(--barh) + 3px); gap: 5px; align-items: flex-end; justify-content: flex-end; --mw: 26px; } .mine[data-n="3"] { --mw: 23px; }
 .small .mine { --mw: 23px; } .small .mine[data-n="3"] { --mw: 20px; }
-.onerow:not(.wide) .mine { left: calc(var(--sal) + 8px); bottom: calc(var(--handh) - var(--hh) - var(--sab)); justify-content: center; gap: 7px; --mw: 32px; } .onerow:not(.wide) .mine[data-n="4"] { --mw: 27px; } .onerow:not(.wide) .mine[data-n="5"] { --mw: 21.5px; } .small.onerow:not(.wide) .mine { --mw: 31px; } .small.onerow:not(.wide) .mine[data-n="4"] { --mw: 25px; } .small.onerow:not(.wide) .mine[data-n="5"] { --mw: 19.5px; }
+.onerow:not(.wide) .mine { left: calc(var(--sal) + 8px); bottom: calc(var(--hh1) + var(--sab) + 15px); justify-content: center; gap: 7px; --mw: min(38px, calc((100vw - 32px) / 9)); } .onerow:not(.wide) .mine[data-n="4"] { --mw: calc((100vw - 40px) / 12); } .onerow:not(.wide) .mine[data-n="5"] { --mw: calc((100vw - 46px) / 15); }
 
 /* 手牌 */
 .hand { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: var(--handh); touch-action: none; }
 .hand::before { content: ""; position: absolute; inset: 2px 0 0; background: linear-gradient(rgba(12, 10, 24, 0), rgba(12, 10, 24, .5) 40%); }
-.ht { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); padding: 0; transition: transform .17s cubic-bezier(.2, .8, .3, 1); touch-action: none; outline-offset: -2px; }
+.ht { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); padding: 0; transition: transform .17s cubic-bezier(.2, .8, .3, 1), width .17s, height .17s; touch-action: none; outline-offset: -2px; }
 .ht.new, .still .ht { transition: none; }
 .ht .up { display: block; width: 100%; height: 100%; transition: transform .12s cubic-bezier(.2, 1.4, .4, 1); } .ht .t { width: 100%; height: 100%; }
 .ht::before { content: ""; position: absolute; inset: calc(var(--hh) * -.1) 0; }   /* 加大可按範圍 */
@@ -148,7 +150,7 @@
 .wr { display: flex; align-items: center; gap: 13px; } .wr .avatar { --s: 78px; } .wr h2 { font: 900 25px/1.25 var(--brush); letter-spacing: .05em; } .wr p { color: var(--mute); font-size: 14px; } .wr .big { margin-left: auto; text-align: right; flex: none; font: 900 40px/1 var(--sans); color: var(--lamp); } .wr .big small { font-size: 16px; margin-left: 2px; }
 .me-av { display: grid; place-items: center; background: var(--cloth); font: 900 34px/1 var(--brush); }
 .rh { --tw: min(38px, calc((min(100vw, 660px) - 34px) / 17.4)); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; } .rh .hd { display: flex; } .rh .t { width: var(--tw); height: calc(var(--tw) * 4 / 3); } .rh .ml { --mw: var(--tw); } .rh .win-tile { margin-left: 6px; border-radius: 14%; box-shadow: 0 0 0 3px var(--neon), 0 0 12px 3px rgba(255, 79, 94, .7); }
-.rh.big { --tw: min(38px, calc((min(100vw, 660px) - 82px) / 9)); } .rh.big .hd { flex-wrap: wrap; row-gap: 3px; }
+.rh.big { --tw: min(38px, calc((min(100vw, 660px) - 82px) / 9)); } .rh.big .hd { flex-wrap: wrap; row-gap: 3px; max-width: calc(var(--per, 9) * var(--tw) + 8px); }
 .rw { display: grid; gap: 10px; padding: 14px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--ink-2); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .1); }
 .seats { display: grid; gap: 7px; } .seatrow { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 7px 10px; border-radius: 11px; background: #191c33; } .seatrow .avatar { --s: 42px; border-radius: 12px; } .seatrow .me-av { font-size: 19px; } .seatrow .n { font-weight: 800; line-height: 1.3; } .seatrow .n small { display: block; color: var(--mute); font-weight: 600; font-size: 13px; } .seatrow .d { font: 900 18px/1 var(--sans); min-width: 62px; text-align: right; } .seatrow .p { min-width: 66px; text-align: right; font-weight: 700; color: #ffd98a; } .seatrow .rh { grid-column: 1 / 5; --tw: min(27px, calc((min(100vw, 660px) - 56px) / 17.6)); gap: 3px 6px; } .seatrow.me { background: #23416a; } .seatrow.w { box-shadow: 0 0 0 2px var(--lamp); }
 .miss { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 11px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hair); } .miss:first-of-type { border-top: 0; } .miss .t { width: 32px; height: 42.7px; } .miss b { font-size: 16px; } .miss p { font-size: 14px; line-height: 1.5; color: #d9d3e2; } .miss .btn { font-size: 14px; }
@@ -197,3 +199,8 @@ body:has(.screen-table) #toast { bottom: auto; top: calc(var(--sat) + 54px); }
 @media (orientation: landscape) and (max-height: 480px) { .rtop { padding: 0; gap: 2px; } .rtop h2 { font-size: 25px; } .pay { margin-top: 4px; } .pay > div { grid-template-columns: auto 1fr; justify-items: start; column-gap: 9px; padding: 6px 9px; row-gap: 0; align-items: center; } .pay .avatar { --s: 46px; grid-row: 1 / 4; } .pay .d { font-size: 18px; } .pay small { line-height: 17px; } .over-in { padding-top: calc(var(--sat) + 6px); } .sum { gap: 3px; } .sum .rk { font-size: 40px; } .sum .stars .ico { width: 36px; height: 36px; } }
 .small:not(.wide) .ab.tight .btn { min-height: 58px !important; } .small:not(.wide) .clm { bottom: auto; top: 0; }
 .small:not(.wide).m2 .s2 .bks i { width: 11.5px; }
+/* 經驗條 */
+.xpb { display: grid; gap: 6px; padding: 11px 14px; border-radius: 13px; background: #191c33; } .xpb > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .xpb b { font: 900 17px/1.3 var(--brush); letter-spacing: .04em; } .xpb span { font-size: 14px; color: #ddd6e4; white-space: nowrap; } .xpb em { font: 900 18px/1 var(--sans); color: #ffd65c; } .xpb .bar i { transition: transform .9s cubic-bezier(.2, .8, .3, 1); background: linear-gradient(90deg, #ff9d3d, #ffd65c); } .xpb small { font-size: 13px; color: var(--mute); }
+.onerow:not(.wide) .hand::before { top: auto; height: calc(var(--hh1) + var(--sab) + 12px); }
+@media (orientation: portrait) { body:has(.screen-table) #toast { top: 65%; } body:has(.screen-table .over:not([hidden])) #toast { top: calc(var(--sat) + 54px); } }   /* 直式放在自己牌河下緣，不擋對手和他亮出來的牌 */
+.tb:not(.wide) .strip .fl { min-height: 20px; }   /* 第一張花出現時，上面那行不會往上跳 */

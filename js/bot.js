@@ -13,7 +13,7 @@ export const STYLES = {
   safe: { risk: 1.5, future: .9, meld: -7 },
   big: { tai: 3, plan: 1.5, meld: -12, future: .4, closed: .2 },
 };
-export const paramsFor = (style, level) => ({ ...BASE_STYLE, ...(STYLES[style] || {}), ...(level === 'mid' ? { depth: 0, wide: 1 } : {}) });
+export const paramsFor = (style, level) => ({ ...BASE_STYLE, ...(STYLES[style] || {}), ...(level === 'mid' ? { depth: 0, wide: 1, look: 0 } : {}) });
 
 export function decide(view, legal, { style = 'balanced', level = 'mid', random = Math.random } = {}) {
   if (!legal.length) return null;
@@ -35,9 +35,10 @@ const gauss = r => r() + r() + r() - 1.5;
 function mid(view, legal, style, random) {
   const st = paramsFor(style, 'mid'), { options, table } = evaluate(view, legal, st);
   const alarm = table.opp.some(o => o.pT > .5);
+  const ready = options.some(o => o.action.t === 'discard' && o.shanten === 0 && o.total > 0);   // 已經能聽牌：不會看走眼去拆
   let best = null, bv = -1e9;
   for (const o of options) {
-    const v = o.value + (alarm ? 0 : (o.risk || 0) * .8) + gauss(random) * 10;
+    const v = o.value + (alarm ? 0 : (o.risk || 0) * .8) + gauss(random) * (ready ? 6 : 15);
     if (v > bv) { bv = v; best = o; }
   }
   return pickTile(view, legal, best.action);
@@ -55,21 +56,24 @@ function easy(view, legal, style, random) {
     const calls = legal.filter(a => a.t !== 'pass'), pass = legal.find(a => a.t === 'pass');
     const k = kindOf(view.last.id), s0 = new Hand(c, n).shanten();
     let pick = null, bs = 99;
+    if (s0 === 0 && calls.every(a => a.t !== 'kong')) return pass;                   // 已經聽牌就不亂動
+    if (style === 'safe' && view.left < 28 && s0 > 1) return pass;                    // 膽小的人後段不敢再把手牌攤開
     for (const a of calls) {
       const c2 = c.slice(); if (a.t === 'kong') c2[k] = 0; else for (const i of a.ids) c2[kindOf(i)]--;
       const h = new Hand(c2, n + 1), ds = []; const s = h.spare(ds);
+      if (a.t !== 'kong' && s >= s0 && (ds.length < 2 && ds[0] === k || c[k] >= 3)) continue;   // 吃進來又打同一張、拆三張去碰，都是白忙
       const v = s - (a.t === 'pong' ? .3 : 0) - (a.t === 'kong' ? .4 : 0);
       if (v < bs) { bs = v; pick = a; }
     }
     // 看到就想吃碰：沒幫助也常常叫，倒退才會忍住
     const p = bs < s0 ? E.call : bs < s0 + .5 ? E.call * .8 : 0;
-    return random() < p ? pick : pass;
+    return pick && random() < p ? pick : pass;
   }
   const kong = legal.find(a => a.t === 'ankong' || a.t === 'addkong');
   if (kong && random() < .85) return kong;
   const tb = readTable(view);
   const scary = Math.max(...tb.opp.map(o => o.melds.length >= 4 ? .9 : o.melds.length === 3 && o.n > 6 ? .6 : view.left < 20 ? .35 : 0), style === 'safe' ? (view.left < 40 || tb.opp.some(o => o.melds.length > 1 && o.n > 5) ? .65 : 0) : 0);   // 膽小的人早早就開始怕
-  const afraid = random() < scary * E.fear;
+  const afraid = random() < scary * E.fear, real = view.left < 20 || tb.opp.some(o => o.melds.length >= 3);
   // 大牌型的新手只想留同一門
   let fav = -1; if (style === 'big') { const t = [0, 1, 2].map(s => c.slice(s * 9, s * 9 + 9).reduce((a, b) => a + b, 0)); fav = t.indexOf(Math.max(...t)); }
   const h = new Hand(c, n); let best = null, bv = -1e9; const ks = [];
@@ -77,7 +81,7 @@ function easy(view, legal, style, random) {
     if (a.t !== 'discard') continue;
     const k = kindOf(a.id); h.sub(k); const s = h.improve(ks); h.add(k);
     let v;
-    if (afraid) v = -tb.risk[k] * .6 + gauss(random) * (style === 'safe' ? 2 : 4) - s;
+    if (afraid) v = -tb.risk[k] * .6 + gauss(random) * (style === 'safe' ? 2 : 4) - s * (real ? 1 : 7);
     else {
       v = -s * 9 + Math.min(ks.length, 9) * .45 + gauss(random) * 2.6;
       if (k >= 27) v -= c[k] > 1 ? E.honor : E.honor * .8;         // 捨不得丟字牌

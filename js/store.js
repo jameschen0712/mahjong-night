@@ -14,6 +14,19 @@ export const DEFAULTS = {
 // 牌譜只留最近 MAX_HANDS 局（一局約 10–20KB），手機容量不會一直長大。
 export const MAX_HANDS = 300;
 const BAK = KEY + '-bak', SPARE = '~save';   // BAK：上次正常開啟時的備份；SPARE：localStorage 寫不進去時改存 IndexedDB
+// 同時開兩個分頁時只有最新的那個能存檔：開啟時把自己的代號寫進 OWNER，代號被換掉就停手（見 onLost）
+const OWNER = KEY + '-tab', ME = Math.random().toString(36).slice(2) + Date.now().toString(36);
+let lost = false, claimed = false, lostFn = null;
+function claim() { if (claimed) return; claimed = true; try { localStorage.setItem(OWNER, ME); } catch { /* 被禁用：無法判斷，就當作只有一個分頁 */ } }
+/** 這個分頁還有存檔權嗎 */
+export function owns() {
+  if (lost || !claimed) return !lost;
+  let o = null; try { o = localStorage.getItem(OWNER); } catch { /* 被禁用 */ }
+  if (o && o !== ME) { lost = true; lostFn?.(); }
+  return !lost;
+}
+/** 被較新的分頁接手時呼叫一次 */
+export function onLost(fn) { lostFn = fn; try { addEventListener('storage', e => { if (e.key === OWNER || e.key === null) owns(); }); document.addEventListener('visibilitychange', owns); } catch { /* 非瀏覽器 */ } }
 let mem = null, db = null, writable = true, spareBusy = false, spareNext = false; const memHands = new Map();
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 // 補上舊版缺的欄位；型別不對的欄位（存檔損毀）改用預設值，其他未知欄位照留
@@ -41,12 +54,14 @@ export function clean(x) {
 const read = k => { try { const x = JSON.parse(localStorage.getItem(k)); return isObj(x) ? x : null; } catch { return null; } };
 export function data() {
   if (!mem) {
+    claim();
     const x = read(KEY); mem = clean(x || read(BAK));
     if (x) try { localStorage.setItem(BAK, JSON.stringify({ ...x, match: null, retry: null })); } catch { /* 沒空間就不留備份 */ }
   }
   return mem;
 }
 export function save() {
+  if (!owns()) return false;
   const d = data(); d.savedAt = Date.now(); let t; try { t = JSON.stringify(d); } catch { return false; }
   try { localStorage.setItem(KEY, t); return writable = true; } catch { /* 滿了或被禁用 */ }
   try { localStorage.removeItem(BAK); localStorage.setItem(KEY, t); return writable = true; } catch { /* 改存 IndexedDB */ }
@@ -59,7 +74,7 @@ async function spare() {
   spareBusy = false;
 }
 /** 進度目前存得下來嗎（localStorage 或 IndexedDB 任一可用） */
-export const persistent = () => (save(), writable || !!db);
+export const persistent = () => (save(), lost || writable || !!db);
 export function update(fn) { fn(data()); save(); return data(); }
 // 等級：第 n 級升下一級需 100+40n
 export function levelOf(xp) { let l = 1, r = xp, need = 140; while (r >= need && l < 30) { r -= need; l++; need = 100 + 40 * l; } return { level: l, into: r, need }; }

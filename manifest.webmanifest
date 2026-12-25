@@ -1,0 +1,36 @@
+{
+ "name": "聽牌夜｜台灣十六張麻將",
+ "short_name": "聽牌夜",
+ "description": "台灣十六張麻將單人遊戲。和十四位牌友坐下來打牌，真的變強。純虛擬點數。",
+ "lang": "zh-Hant-TW",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#12141f",
+ "theme_color": "#12141f",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -50,6 +50,16 @@ export const confirmBox = (title, text, yes = '確定', no = '取消', danger = 
   const s = sheet({ title, html: `<p>${esc(text)}</p><div class="row"><button class="btn ghost press" data-n>${esc(no)}</button><button class="btn ${danger ? 'red' : 'main'} press" data-y>${esc(yes)}</button></div>`, cls: 'confirm', onClose: v => ok(!!v) });
   s.el.querySelector('[data-y]').onclick = () => s.close(true); s.el.querySelector('[data-n]').onclick = () => s.close(false);
 });
+/** 同一份進度在較新的分頁打開了：這裡停手並說明，按一下可以接回來 */
+export function superseded() {
+  let live = null; try { live = sessionStorage.getItem('mj-table'); } catch { /* 無痕模式 */ }
+  token++; try { cur?.view?.unmount?.(); } catch (e) { report(e); }
+  closeSheets(); audio.music(null); cur = { name: 'elsewhere', view: null }; stack = [];
+  const root = document.createElement('main'); root.className = 'screen screen-elsewhere'; root.id = 'screen';
+  root.innerHTML = `<div class="stack">${icon('table')}<h1>牌局換到新的分頁了</h1><p>為了不讓兩邊的進度互相蓋掉，這個分頁先停在這裡。最後一手已經存好。</p><button class="btn main big wide press" data-here>改在這裡繼續</button></div>`;
+  root.querySelector('[data-here]').onclick = () => { try { if (live) sessionStorage.setItem('mj-table', live); } catch { /* 無痕模式 */ } location.reload(); };
+  document.getElementById('app').replaceChildren(root);
+}
 export function applyAudio() { const s = data().settings; audio.setVolumes({ music: s.music, sfx: s.sfx }); }
 export function boot() {
   addEventListener('error', e => report(e.error || e.message)); addEventListener('unhandledrejection', e => report(e.reason));

@@ -13,6 +13,7 @@ import { go, back, toast, report, sheet, esc } from './app.js';
 import { View, t, tk, face } from './table-view.js';
 import { model, apply, snapshot } from './table-model.js';
 import { plan, dangerMarks, waitInfo, advise, actionText, plain } from './table-hints.js';
+import { enter } from './career.js';
 import { brain } from '../brain.js';
 import { menuSheet, oppSheet, coachSheet, SPEEDS } from './table-sheets.js';
 import { handResult, matchSummary, retryCompare, gradeName } from './result.js';
@@ -57,10 +58,11 @@ class Table {
       update(d => { d.match = m; });
     }
     this.m = m; this.retry = m.mode === 'retry'; this.keep(); try { sessionStorage.setItem('mj-table', this.retry ? 'retry' : 'match'); } catch { /* 無痕模式 */ }
+    m.xpM ??= data().xp; m.xpH ??= data().xp;   // 整場與這局開始時的經驗，結算時畫經驗條用
     this.v = new View(this.root, m, { rows: this.set.rows, back: this.set.back, skin: this.set.skin });
     this.v.points(m.points); this.v.combo(data().combo);
     this.v.relayout(); this.md = m.s.phase === 'deal' ? model(m.s, true) : snapshot(m.s); this.v.all(this.md); this.showLast();
-    this.bind(); this.applySpeed(); this.tools(); fx.avoid('[data-fx-avoid], .rv .t:not(.gone), .sp .ms .ml, .sp .nm');
+    this.bind(); this.applySpeed(); this.tools(); fx.avoid('[data-fx-avoid], .sp .av, .rv .t:not(.gone), .sp .ms .ml, .sp .nm');
     await ready; if (this.dead) return;
     const g = this.g = createGame(m, {
       events: (e, s, by) => this.events(e, s, by), think: seat => this.think(seat), ask: a => this.onAsk(a), answered: a => this.answered(a),
@@ -124,7 +126,14 @@ class Table {
     await new Promise(ok => { this.skipThink = ok; this.sleep(1000).then(ok); }); this.skipThink = null; el.classList.add('out'); this.later(200, () => el.remove());
   }
   handTile(id) { return this.v.ht.get(id)?.querySelector('.t'); }
+  /** 把看得到的事件唸出來（螢幕報讀） */
+  hear(e) {
+    const who = e.seat ? CHAR_BY_ID[this.m.seats[e.seat - 1]]?.name : '你', n = e.id != null ? nameOf(kindOf(e.id)) : '';
+    const x = { discard: () => `${who}打出${n}`, chi: () => `${who}吃${n}`, pong: () => `${who}碰${n}`, kong: () => `${who}槓${n}`, ankong: () => `${who}暗槓`, addkong: () => `${who}加槓${n}`, ron: () => `${who}胡了`, tsumo: () => `${who}自摸`, exhaust: () => '流局', draw: () => e.seat ? '' : `你摸到${n}` }[e.e]?.();
+    if (x) this.v.hear(x);
+  }
   async play(e, s, dealing) {
+    this.hear(e);
     const v = this.v, seat = e.seat, c = v.$('.cmp'), pan = { pan: PAN[seat] || 0 }, inst = this.set.speed >= 4;
     switch (e.e) {
       case 'deal': {
@@ -138,12 +147,18 @@ class Table {
         apply(this.md, e); v.backs(seat); v.center();
         if (seat === 0) { v.hand(); audio.sfx('draw'); const el = this.handTile(e.id); if (el) await fx.draw(c, el, face(kindOf(e.id))); } else await this.sleep(50);
         break;
-      case 'flower':
+      case 'flower': {
+        const at = seat ? null : { ...fx.rectOf(this.handTile(e.id)), el: null };
         apply(this.md, e); v.flowers(seat); v.backs(seat); v.center(); if (seat === 0) v.hand();
         audio.sfx('flower', pan);
-        if (dealing) await this.sleep(seat ? 90 : 170);
-        else { await fx.callout(v.seatEl(seat), '補花'); const el = seat === 0 && e.repl != null && this.handTile(e.repl); if (el) await fx.draw(c, el, face(kindOf(e.repl))); }
+        const el = seat === 0 && e.repl != null && this.handTile(e.repl), sit = at?.ok && v.$('[data-fl="0"]').querySelector('.t:last-of-type');
+        if (el) el.style.visibility = 'hidden';   // 補的牌還沒摸進來，先別露面
+        const fly = sit && fx.draw(at, sit, face(kindOf(e.id)));   // 花牌從手上飛到花牌區
+        if (dealing) await Promise.all([fly, this.sleep(seat ? 90 : 170)]);
+        else await fx.callout(v.seatEl(seat), '補花');
+        if (el) { el.style.visibility = ''; await fx.draw(c, el, face(kindOf(e.repl))); }
         break;
+      }
       case 'discard': {
         const src = fx.rectOf(seat ? v.seatEl(seat) : this.handTile(e.id) || v.handEl);
         v.last(null); apply(this.md, e); if (seat) v.fresh.add(e.id); else { v.fresh.clear(); for (const q of [1, 2, 3]) v.river(q); } if (seat === 0) { v.select(null); v.hand(); v.marks(null); } v.river(seat); v.backs(seat);
@@ -151,9 +166,9 @@ class Table {
         await fx.discard(src, to, face(kindOf(e.id))); break;
       }
       case 'chi': case 'pong': case 'kong': case 'ankong': case 'addkong': {
-        const claimed = e.e !== 'ankong' && e.e !== 'addkong', els = [], ids = claimed ? e.ids : e.e === 'ankong' ? e.meld.tiles : [e.id];
-        if (claimed) els.push({ from: fx.rectOf(v.rv[e.from].lastElementChild), html: face(kindOf(e.id)) });
-        for (const id of ids) els.push({ from: fx.rectOf(seat ? v.seatEl(seat) : this.handTile(id) || v.handEl), html: face(kindOf(id)) });
+        const claimed = e.e !== 'ankong' && e.e !== 'addkong', at = x => ({ ...fx.rectOf(x), el: null }), els = [], ids = claimed ? e.ids : e.e === 'ankong' ? e.meld.tiles : [e.id];
+        if (claimed) els.push({ from: at(v.rv[e.from].lastElementChild), html: face(kindOf(e.id)) });
+        for (const id of ids) els.push({ from: at(seat ? v.seatEl(seat) : this.handTile(id) || v.handEl), html: face(kindOf(id)) });
         v.last(null); v.select(null); apply(this.md, e); if (claimed) v.river(e.from); v.melds(seat); v.backs(seat); if (seat === 0) { v.hand(); v.marks(null); } v.center();
         const w = e.e === 'chi' ? 'chi' : e.e === 'pong' ? 'pong' : 'kong', all = [...v.$(`[data-ms="${seat}"]`).children], to = e.e === 'addkong' ? all[this.md.melds[seat].findIndex(q => q.added === e.id)]?.lastElementChild : all.at(-1);
         audio.sfx(w, pan); if (seat) this.say(seat, w, .4, 500); if (claimed && e.from) { v.mood(e.from, 'shock'); this.later(1200, () => this.m.s.phase !== 'end' && v.mood(e.from, 'idle')); }
@@ -162,18 +177,17 @@ class Table {
       }
       case 'ron': case 'tsumo':
         apply(this.md, e); if (e.from != null) { v.river(e.from); v.melds(e.from); } v.center(); this.acts(null); this.msg();
-        audio.sfx(e.e, pan); if (seat) this.say(seat, e.tai >= 8 ? 'bigwin' : e.e === 'tsumo' ? 'tsumo' : 'win', .8, 700);
+        audio.sfx(e.e, pan); this.after = seat ? [seat, e.tai >= 8 ? 'bigwin' : e.e === 'tsumo' ? 'tsumo' : 'win'] : e.from ? [e.from, 'dealtIn'] : null;   // 大字收掉之後才說話，不疊在一起
         for (const x of [1, 2, 3]) v.mood(x, s.result.winners.some(w => w.seat === x) ? 'win' : x === e.from ? 'shock' : e.e === 'tsumo' ? 'angry' : 'think');
-        if (e.from) this.say(e.from, 'dealtIn', .6, 1100);
         await fx.callout(v.seatEl(seat), e.e === 'ron' ? '胡' : '自摸'); await this.sleep(250); break;
       case 'exhaust': apply(this.md, e); audio.sfx('exhaust'); this.say(1 + rand(3), 'exhaust', .7); await this.intro('流局', '牌都摸完了'); break;
     }
   }
   /** 台詞只看公開事件或純隨機，與手牌、聽牌無關 */
-  say(seat, ev, prob = 1, delay = 0) {
+  say(seat, ev, prob = 1, delay = 0, gap) {
     if (!seat || this.flash || Math.random() > prob || document.hidden) return; const now = Date.now(); if (now - this.lastSay < 5000 && ['taunt', 'idle', 'chi', 'pong'].includes(ev)) return;
     const l = LINES[this.m.seats[seat - 1]]?.[ev]; if (!l?.length) return; this.lastSay = now;
-    this.later(delay, () => { if (this.v.$('[data-over]').hidden) fx.speech(this.v.seatEl(seat), l[rand(l.length)], { polite: this.m.s.phase !== 'end' }); });
+    this.later(delay, () => { if (this.v.$('[data-over]').hidden) fx.speech(this.v.seatEl(seat), l[rand(l.length)], { polite: this.m.s.phase !== 'end', gap }); });
   }
 
   // ───── 輪到玩家 ─────
@@ -192,6 +206,7 @@ class Table {
     this.v.handEl.classList.toggle('live', turn);
     audio.sfx(win ? 'reveal' : 'turn', { gain: win ? 1 : .6 });
     this.acts(l.filter(a => a.t !== 'discard')); this.msg();
+    if (this.kb) (turn ? [...this.v.handEl.children].at(-1) : this.v.$('.acts .btn'))?.focus({ preventScroll: true });   // 用鍵盤玩的人：焦點直接跳到該按的地方
     clearTimeout(this.idle); this.idle = this.later(14000, () => { if (this.ask?.id === id) this.say(1 + rand(3), 'idle', .7); });
   }
   think0(id) {   // 輪到自己：算好每張牌打出後的狀況（只用看得到的資訊）
@@ -257,6 +272,7 @@ class Table {
     };
     const lift = b => b.querySelector('.up').style;
     H.addEventListener('pointerdown', e => {
+      this.kb = false;
       const b = e.target.closest('.ht'); if (!b || e.button || d) return; const id = +b.dataset.id;
       d = { id, b, x: e.clientX, y: e.clientY, was: this.v.sel === id, pid: e.pointerId }; if (!d.was) { this.v.select(id); audio.sfx('tick', { gain: .5 }); this.msg(); }
       try { H.setPointerCapture(e.pointerId); } catch { /* 合成事件 */ }
@@ -289,8 +305,11 @@ class Table {
       else if (a === 'nocall') { this.nocall = !this.nocall; this.tools(); toast(this.nocall ? '可以吃碰時會自動過，能胡一樣會問你' : '可以吃碰時會問你'); if (this.nocall && this.ask?.s.phase === 'claim' && !this.ask.legal.some(q => q.t === 'ron')) this.g.submit(this.ask.id, { t: 'pass' }); }
     });
     const key = e => {
-      if (document.querySelector('#sheets .sheet-wrap') || e.ctrlKey || e.metaKey || !this.ask) return; const ids = [...H.children].map(b => +b.dataset.id), i = ids.indexOf(this.v.sel), n = ids.length;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { this.v.select(ids[i < 0 ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n]); this.msg(); e.preventDefault(); }
+      if (['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) this.kb = true;
+      if (document.querySelector('#sheets .sheet-wrap') || e.ctrlKey || e.metaKey || !this.ask) return;
+      if (/^[0-9]$/.test(e.key) || e.key === 'Escape') { const b = e.key === '0' || e.key === 'Escape' ? this.v.$('.acts .no') : this.v.tb.querySelectorAll('.acts .opts .btn')[e.key - 1]; if (b) { this.press(b); e.preventDefault(); } return; }   // 1、2、3 選吃碰槓胡，0 或 Esc 是過
+      const ids = [...H.children].map(b => +b.dataset.id), i = ids.indexOf(this.v.sel), n = ids.length;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { this.v.select(ids[i < 0 ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n]); this.v.ht.get(this.v.sel)?.focus({ preventScroll: true }); this.msg(); e.preventDefault(); }
       else if ((e.key === 'Enter' || e.key === 'ArrowUp') && i >= 0 && !e.target.closest?.('button')) { discard(ids[i]); e.preventDefault(); }
     };
     const redraw = () => { if (this.dead || !this.v.relayout()) return; this.v.hand(true); [0, 1, 2, 3].forEach(s => this.v.river(s)); this.showLast(); };
@@ -338,7 +357,7 @@ class Table {
   async handEnd(rec) {
     if (!this.retry) { this.settle(rec); await Promise.race([putHand(rec), new Promise(r => setTimeout(r, 1500))]); }
     if (this.dead) return;
-    if (!this.flash) { fx.skip(); await this.payUp(rec.result); await this.sleep(350); } if (this.dead) return;
+    if (!this.flash) { fx.skip(); if (this.after) this.say(...this.after, .85, 120, 46); this.after = null; await this.payUp(rec.result); await this.sleep(350); } if (this.dead) return;
     this.showResult(true);
   }
   /** 銅錢從付的人飛到胡的人，先在牌桌上看懂誰付誰 */
@@ -355,8 +374,8 @@ class Table {
   next() {
     const m = this.m, o = this.v.$('[data-over]'); if (this.dead || m.status !== 'handEnd') return;
     if (this.retry) { m.status = 'over'; this.keep(); this.compare(); return; }
-    fx.skip(); o.hidden = true; o.innerHTML = ''; o.onclick = null;
-    if (this.g.next()) return;
+    fx.skip(); m.xpH = data().xp;
+    if (this.g.next()) { o.hidden = true; o.innerHTML = ''; o.onclick = null; return; }   // 整場結束時不關圖層，直接換成總成績，牌桌不會閃一下
     const v = VENUE_BY_ID[m.venue], b = m.mode === 'boss' ? m.seats.indexOf(v?.boss) + 1 : 0;
     try { m.final = progress?.onMatch?.({ mode: m.mode, venue: m.venue, points: m.points[0], rank: ranks(m.points)[0], avgScore: matchAvg(m) ?? 0, bossBeaten: b > 0 && m.points[0] > m.points[b] }) || {}; } catch (e) { report(e); m.final = {}; }
     save(); this.summary();
@@ -365,7 +384,8 @@ class Table {
     const m = this.m; this.v.points(m.points);
     matchSummary(this.v.$('[data-over]'), m, { final: m.final || {}, on: (a, { beat }) => {
       const again = { mode: m.mode, venue: m.venue, seats: m.seats, hands: m.hands, opts: m.opts, levels: m.players.slice(1).map(p => p.level) }, home = m.mode === 'free' ? 'title' : 'career'; data().match = null; save();
-      if (a === 'again' || (a === 'go' && m.mode === 'boss' && !beat)) go('table', again, { replace: true });
+      if (a === 'duel') enter(m.venue, true, { type: 'hands', n: VENUE_BY_ID[m.venue].bossHands });
+      else if (a === 'again' || (a === 'go' && m.mode === 'boss' && !beat)) go('table', again, { replace: true });
       else if (a === 'go' && m.final?.story) go('story', { venue: m.venue, part: m.final.story, next: { name: home, params: { venue: m.venue } } }, { replace: true });
       else go(home, { venue: m.venue }, { replace: true });
     } });

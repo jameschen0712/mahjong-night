@@ -127,3 +127,8 @@ svg.tile { display: block; }
 .reduced *, .reduced *::before, .reduced *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-wrap, .scene * { animation: none !important; } }
 @media (min-aspect-ratio: 1/1) { .scene:not(.title-art) { height: 178vw; top: -13vw; } }
+
+/* 進度被另一個分頁接手 */
+.screen-elsewhere { display: grid; place-content: center; text-align: center; padding: 24px; } .screen-elsewhere .stack { max-width: 360px; justify-items: center; } .screen-elsewhere .ico { width: 64px; height: 64px; margin: 0 auto; color: var(--lamp); } .screen-elsewhere h1 { font: 900 25px/1.4 var(--brush); letter-spacing: .04em; } .screen-elsewhere p { color: #ddd6e4; line-height: 1.7; }
+/* 只給螢幕報讀 */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

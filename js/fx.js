@@ -524,7 +524,11 @@ export function discard(fromEl, toEl, html) {
     if (!T.ok) return;
     if (isReduced()) { await j.anim(B.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'none' }); return; }
     const A = tileLike(A0) ? A0 : { ...A0, w: B.w * 1.1, h: B.h * 1.1 };
-    if (tileLike(T)) j.hide(B.el);
+    if (tileLike(T)) {
+      j.hide(B.el);   // 牌河的最後一張會放大顯示：直接落成那個大小，落桌時才不會再跳一下
+      const g = T.el.firstElementChild?.getBoundingClientRect(); if (!T.rot && g && g.width > B.w && g.width < B.w * 2) { B.w = g.width; B.h = g.height; }
+    }
+    flying = j;
     const sh = j.el('fx-shadow', { left: `${B.x - B.w * 0.7}px`, top: `${B.y - B.h * 0.4}px`, width: `${B.w * 1.4}px`, height: `${B.h}px` });
     const n = flyer(j, html, html == null && !A0.el ? { el: tileLike(T) ? T.el : null } : A0, B);
     const dist = Math.hypot(A.x - B.x, A.y - B.y), dur = clamp(130 + dist * 0.22, 160, 230);
@@ -538,6 +542,7 @@ export function discard(fromEl, toEl, html) {
   });
 }
 
+let flying = null;   // 還在桌面彈動的那張打出的牌
 const KIND_COL = { chi: '#35c9b8', pong: '#ffb84d', kong: '#ff4f5e', ankong: '#ff4f5e', addkong: '#ff4f5e' };
 const ringSVG = (c) => `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="82" fill="none" stroke="${INK}" stroke-width="16" opacity=".5"/><circle cx="100" cy="100" r="82" fill="none" stroke="${c}" stroke-width="9"/><circle cx="100" cy="100" r="66" fill="none" stroke="#fff3dc" stroke-width="3" stroke-dasharray="26 18"/></svg>`;
 function ring(j, x, y, size, col, dur = 260) {
@@ -550,6 +555,7 @@ function ring(j, x, y, size, col, dur = 260) {
  * toEl：副露（子元素會逐張對位並暫時隱藏）或副露區容器。拍合瞬間 resolve。
  */
 export function claim(els, toEl, kind = 'pong') {
+  flying?.end();   // 剛落桌的牌馬上被叫走：先收掉餘韻，同一張牌才不會出現兩次
   return run(1600, async (j) => {
     const src = list(els).map((e) => (e && e.from !== undefined && !(e instanceof Element) ? { A: pose(e.from), html: e.html } : { A: pose(e) })).filter((s) => s.A.ok);
     const T = pose(toEl);
@@ -661,7 +667,8 @@ export function callout(seatEl, text) {
   return run(3200, async (j) => {
     const v = view(), p = pose(seatEl), unit = Math.min(v.w, v.h * 0.62, 560), size = unit * c.size, n = [...text].length;
     const pull = c.win ? 0.62 : 0.2, W = size * (n * 0.98 + 1.1), H = size * 1.5;
-    const x = clamp(lerp(p.x, v.w / 2, pull), W / 2 + 4, v.w - W / 2 - 4), y = clamp(lerp(p.y, v.h * 0.45, pull), H / 2 + 8, v.h - H / 2 - 8);
+    let x = clamp(lerp(p.x, v.w / 2, pull), W / 2 + 4, v.w - W / 2 - 4); const y = clamp(lerp(p.y, v.h * 0.45, pull), H / 2 + 8, v.h - H / 2 - 8);
+    if (!c.win && p.w < 90) { const q = p.w / 2 + W / 2 - size * 0.18; x = clamp(p.x < v.w / 2 ? Math.max(x, p.x + q) : Math.min(x, p.x - q), W / 2 + 4, v.w - W / 2 - 4); }   // 不蓋住喊牌的人和他亮出來的牌
     if (c.win) { return winCall(j, c, text, x, y, W, H, size, v); }
     const box = j.el(`fx-call ${c.cls}`, { left: `${x - W / 2}px`, top: `${y - H / 2}px`, width: `${W}px`, height: `${H}px` });
     const ink = j.el('fx-brush', null, box, brush(c.ink, 7 + n));
@@ -699,7 +706,7 @@ async function winCall(j, c, text, x, y, W, H, size, v) {
     shake(i === g.length - 1 ? 3 : 1.6);
     spray('spark', gx, y, 46, 1.5); spray('smoke', gx, y + size * 0.3, 8, 1.8);
     if (i === 0) {
-      j.anim(flash, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' });
+      j.anim(flash, [{ opacity: 0.5 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' });
       j.anim(ink, [{ transform: 'scale(.35,.6)', opacity: 1 }, { transform: 'scale(1.14,1.12)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 300, easing: EASE_OUT });
       j.anim(ray, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 0.75, offset: 0.12 }, { transform: 'scale(1.12) rotate(3deg)', opacity: 0.4 }], { duration: 1000, easing: 'ease-out' });
       ring(j, x, y, size * 3, '#ffb84d', 420);
@@ -893,13 +900,13 @@ export function starReveal(els) {
 
 const bubbles = new Map();
 /** 對話框約 2.2 秒後消失才 resolve，一般不需 await。同座位新話蓋舊話。polite：找不到不擋牌的位置就不說。 */
-export function speech(seatEl, text, { polite = false } = {}) {
+export function speech(seatEl, text, { polite = false, gap = 15 } = {}) {
   return run(4500, async (j) => {
     const v = view(), p = pose(seatEl);
     const b = j.el('fx-speech');
     const s = D.createElement('span'); s.textContent = text; b.appendChild(s);
     const tail = j.el('fx-tail', null, b, `<svg viewBox="0 0 30 24"><path d="M2 0Q9 13 25 22Q24 9 28 0Z" fill="#fff3dc" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M0 -2H30V1.6H0Z" fill="#fff3dc"/></svg>`);
-    const w = b.offsetWidth || 120, h = b.offsetHeight || 40, m = 8, g = 15;
+    const w = b.offsetWidth || 120, h = b.offsetHeight || 40, m = 8, g = gap;
     const bad = [];
     let marked = [];
     try { marked = [...D.querySelectorAll(avoidSel)]; } catch (e) { /* 選擇器無效 */ }

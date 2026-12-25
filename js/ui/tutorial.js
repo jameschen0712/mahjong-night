@@ -41,7 +41,9 @@ export function mount(root) {
     const melds = (st.melds || []).length ? `<div class="tu-melds">${st.melds.map(m => `<span class="${m.fresh ? 'fresh' : ''}"><small>${m.type === 'chi' ? '吃' : '碰'}</small>${tiles(m.tiles, { w: 32, wrap: 'tight' })}</span>`).join('')}</div>` : '';
     if (st.groups) return `<div class="tu-groups">${st.groups.map(g => `<span>${row(g, { wrap: 'tight' })}</span>`).join('')}</div>`;
     const all = sortIds(st.hand); if (st.drawn != null) all.push(st.drawn);
-    return `${melds}${tiles(all, { ...handFit(all.length), tag, wrap: 'hand-fit tu-row', cls: (id, n) => `${cls(id)} ${id === st.drawn && n === all.length - 1 ? 'drawn' : ''}`, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}` })}`;
+    const big = st.showcase && all.length <= 9 ? { per: all.length === 9 ? 3 : 4, w: 64 } : null;   // 認牌的步驟：一門一排，放大看清楚
+    const fit = big ? { w: `min(${big.w}px, calc((100vw - 90px) / ${big.per}), 9.5vh)`, style: `--per:${big.per}` } : handFit(all.length);
+    return `${melds}${tiles(all, { ...fit, tag, wrap: 'hand-fit tu-row', cls: (id, n) => `${cls(id)} ${id === st.drawn && n === all.length - 1 ? 'drawn' : ''}`, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}` })}`;
   }
   function actHtml(st) {
     if (solved) return `<button class="btn main big wide press" data-next>${i === TUTORIAL.length - 1 ? '學會了' : '下一步'}${icon('next')}</button>`;
@@ -58,7 +60,7 @@ export function mount(root) {
     $('[data-n]').textContent = `${i + 1}/${TUTORIAL.length}`;
     root.querySelectorAll('.tu-prog i').forEach((e, k) => { e.className = k < i || (k === i && solved) ? 'on' : k === i ? 'now' : ''; });
   }
-  function step(n) { i = n; solved = false; picked = new Set(); const st = TUTORIAL[i]; face('idle'); say(st.title, st.text); paint(); root.scrollTop = 0; }
+  function step(n) { fx.skip(); i = n; solved = false; picked = new Set(); const st = TUTORIAL[i]; face('idle'); say(st.title, st.text); paint(); root.scrollTop = 0; }
   function win() {
     const st = TUTORIAL[i]; solved = true; face(st.action.type === 'tsumo' ? 'win' : 'happy'); say(st.ok, '', 'ok');
     audio.sfx({ pong: 'pong', chi: 'chi', tsumo: 'tsumo', discard: 'discard' }[st.action.type] || 'good'); if (st.id === 'chiDiscard') audio.sfx('tenpai');

@@ -137,7 +137,7 @@ function waitTip(c0, ks, nm) {
     const pair = l.find((k, i) => l.indexOf(k) !== i), two = l.filter(k => k !== pair);
     if (two.length === 2 && two[0] < 27 && two[1] < 27 && (two[0] / 9 | 0) === (two[1] / 9 | 0) && two[1] - two[0] <= 2) return `${nameOf(pair)}當眼睛，剩下${kindsText(two)}等人來接${two[1] - two[0] === 2 ? '中間那張' : ks.length === 1 ? '，只有一邊能接' : '，兩邊都能接'}。`;
   }
-  return l.length < c0.reduce((a, b) => a + b, 0) ? `先拿掉湊好的面子，看${kindsText(l)}這一塊就清楚了。` : '每一塊都互相牽連，要整手一起看。';
+  return l.length < c0.reduce((a, b) => a + b, 0) ? `先拿掉已經湊好三張的，看${kindsText(l)}這一塊就清楚了。` : '每一塊都互相牽連，要整手一起看。';
 }
 
 // ---- 算台 ----

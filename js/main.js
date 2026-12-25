@@ -1,5 +1,5 @@
 // 進入點：載入存檔 → 掛牌面 sprite → 進標題（或網址 #畫面名）。window.__mj 為自動測試鉤子。
-import { boot, go, current, errors, report, toast, applyAudio } from './ui/app.js';
+import { boot, go, superseded, current, errors, report, toast, applyAudio } from './ui/app.js';
 import * as store from './store.js';
 import { mountSprite } from './art/tiles-art.js';
 import * as fx from './fx.js';
@@ -25,6 +25,7 @@ function applyPrefs() {
   document.documentElement.classList.toggle('reduced', !!s.reduced);
 }
 async function init() {
+  store.onLost(() => superseded());
   boot(); applyPrefs(); mountSprite();
   document.documentElement.dataset.debug = new URLSearchParams(location.search).get('debug') || '';
   await store.open(); applyPrefs(); applyAudio();   // 進度可能剛從備援處接回來

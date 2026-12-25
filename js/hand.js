@@ -130,9 +130,13 @@ export class Hand {
     conv(pool, r0, r1, T1); conv(pool, r2, r3, T2);
     conv(T2, 0, r1, PRE[0]); conv(T2, 0, r0, PRE[1]); conv(T1, 0, r3, PRE[2]); conv(T1, 0, r2, PRE[3]);
     const M = this.need, std = join(PRE[3], M, r3), li = M === 5 ? liguDist(this.c) : INF, d = std < li ? std : li;
-    out.length = 0;
+    out.length = 0; let lone = -1;             // 前後兩格都沒牌的單張，彼此效果相同，算一次就好
     for (let k = 0; k < 34; k++) {
-      if (this.c[k] >= 4) continue;
+      const c = this.c; if (c[k] >= 4) continue;
+      if (li !== d && !c[k] && (k >= 27 || !((k % 9 && c[k - 1]) || (k % 9 > 1 && c[k - 2]) || (k % 9 < 8 && c[k + 1]) || (k % 9 < 7 && c[k + 2])))) {
+        if (lone < 0) lone = join(PRE[SUIT[k]], M, row(SUIT[k], K[SUIT[k]] + POW[k])) < d ? 1 : 0;
+        if (lone) out.push(k); continue;
+      }
       const s = SUIT[k]; let ok = false;
       if (std === d) ok = join(PRE[s], M, row(s, K[s] + POW[k])) < d;
       if (!ok && li === d) { this.c[k]++; ok = liguDist(this.c) < d; this.c[k]--; }

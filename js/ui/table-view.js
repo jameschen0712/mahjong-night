@@ -14,8 +14,8 @@ export const pic = (id, mood = 'idle') => once(`p${id}|${mood}`, () => portrait(
 // 背景圖很大但不會動：轉成圖片，避免每一格動畫都重畫整張向量圖
 const still = (key, f, w, h) => once(key, () => `<img alt="" draggable="false" src="data:image/svg+xml,${encodeURIComponent(f().replace('<svg ', `<svg width="${w}" height="${h}" `))}">`);
 const uri = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-export const t = (id, cls = '', extra = '') => { const k = kindOf(id); return `<i class="t ${cls}" data-k="${k}"${extra}>${face(k)}</i>`; };
-export const tk = (k, cls = '') => `<i class="t ${cls}" data-k="${k}">${face(k)}</i>`;
+export const t = (id, cls = '', extra = '') => { const k = kindOf(id); return `<i class="t ${cls}" role="img" aria-label="${nameOf(k)}" data-k="${k}"${extra}>${face(k)}</i>`; };
+export const tk = (k, cls = '') => `<i class="t ${cls}" role="img" aria-label="${nameOf(k)}" data-k="${k}">${face(k)}</i>`;
 export const pts = n => (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-US');
 export const signed = n => (n > 0 ? '+' : '') + pts(n);
 
@@ -25,7 +25,7 @@ export function meldHtml(m, i) {
   let ts = m.tiles.slice();
   if (m.type === 'chi' && m.claimed != null) ts = [...ts.filter(x => x !== m.claimed).slice(0, 1), m.claimed, ...ts.filter(x => x !== m.claimed).slice(1)];
   const show = kong ? ts.slice(0, 3) : ts, top = kong ? ts[3] : null;
-  return `<span class="ml ${m.type}" data-i="${i}" data-n="${m.tiles.length}">${show.map((id, j) => m.type === 'ankong' && j !== 1 ? `<i class="t bk" data-k="${kindOf(id)}"></i>` : t(id, id === m.claimed ? 'claimed-in' : '')).join('')}${top != null ? t(top, 'k4') : ''}</span>`;
+  return `<span class="ml ${m.type}" role="group" aria-label="${{ chi: '吃', pong: '碰', ankong: '暗槓', addkong: '加槓' }[m.type] || '槓'}" data-i="${i}" data-n="${m.tiles.length}">${show.map((id, j) => m.type === 'ankong' && j !== 1 ? `<i class="t bk" data-k="${kindOf(id)}"></i>` : t(id, id === m.claimed ? 'claimed-in' : '')).join('')}${top != null ? t(top, 'k4') : ''}</span>`;
 }
 
 export class View {
@@ -48,10 +48,12 @@ export class View {
       <div class="ms mine" data-ms="0" data-fx-avoid></div>
       <div class="hand" role="group" aria-label="你的手牌" data-fx-avoid></div>
       <div class="acts" data-fx-avoid><div class="msg" data-msg aria-live="polite"></div><div class="ab" data-ab></div></div>
-      <div class="over" data-over hidden></div></div>`;
+      <div class="sr" data-sr role="status" aria-live="polite"></div>
+      <div class="over" data-over role="region" aria-label="結算" hidden></div></div>`;
     this.tb = root.firstElementChild; this.$ = s => this.tb.querySelector(s);
     this.handEl = this.$('.hand'); this.rv = [0, 1, 2, 3].map(s => this.$(`[data-rv="${s}"]`));
     this.ht = new Map();
+    this.rv.forEach((e, s) => { e.setAttribute('role', 'group'); e.setAttribute('aria-label', (s ? CHAR_BY_ID[m.seats[s - 1]]?.name || '對手' : '你') + '打出的牌'); });
     const back = opt.back || 'jade', st = this.tb.style;
     st.setProperty('--bk', uri(tileBack(back))); st.setProperty('--bs', uri(tileSide(back))); st.setProperty('--bf', uri(tileSide(back, { flip: true })));
     st.setProperty('--tb', BACKS.find(b => b.id === back)?.color || '#17795a'); st.setProperty('--acc', v?.accent || '#ffb84d');
@@ -64,7 +66,7 @@ export class View {
     const cs = getComputedStyle(document.documentElement), px = n => parseFloat(cs.getPropertyValue(n)) || 0;
     const probe = this.probe ||= this.tb.appendChild(Object.assign(document.createElement('i'), { className: 'probe' })), pc = getComputedStyle(probe);
     const L = this.L = layout(r.width, r.height, { rows: this.opt.rows, sat: parseFloat(pc.paddingTop) || px('--x'), sab: parseFloat(pc.paddingBottom) || 0, sal: parseFloat(pc.paddingLeft) || 0, sar: parseFloat(pc.paddingRight) || 0 });
-    const S = { hw: L.hw, hh: L.hh, hh2: L.hh, rw: L.river.w, toph: L.topH, opph: L.oppH, barh: L.barH, striph: L.stripH, handh: L.handH, both: L.bottomH, sidew: L.sideW, midy: L.midY, midh: L.midH, block: L.blockW, ctr: L.ctr, g: L.g, mw: L.meldW, topw: L.river.tp * L.river.w, sw: L.river.sc * L.river.w, sh: L.river.sr * L.river.h };
+    const S = { hw: L.hw, hh: L.hh, hh2: L.hh, rw: L.river.w, rwt: L.river.wt, toph: L.topH, opph: L.oppH, barh: L.barH, striph: L.stripH, handh: L.handH, both: L.bottomH, sidew: L.sideW, midy: L.midY, midh: L.midH, block: L.blockW, ctr: L.ctr, g: L.g, mw: L.meldW, toph3: L.river.tr * L.river.wt * 4 / 3, topw: L.river.tp * L.river.wt, sw: L.river.sc * L.river.w, sh: L.river.sr * L.river.h };
     for (const k in S) this.tb.style.setProperty('--' + k, S[k].toFixed(2) + 'px');
     this.tb.classList.toggle('wide', L.wide); this.tb.classList.toggle('small', L.small); this.tb.classList.toggle('low', L.wide && L.H < 480); this.tb.classList.toggle('two', L.two);
     return true;
@@ -73,7 +75,8 @@ export class View {
   // ── 手牌：用 id 對應元素，位置用 transform，整理時自然滑動 ──
   hand(jump) {
     const md = this.md, L = this.L; if (!L || !md) return;
-    const mine = md.turn === 0 && md.drawn != null && md.hands[0].includes(md.drawn), { slots, oneRow } = handSlots(L, md.hands[0], mine ? md.drawn : null);
+    const mine = md.turn === 0 && md.drawn != null && md.hands[0].includes(md.drawn), { slots, oneRow, hw, hh } = handSlots(L, md.hands[0], mine ? md.drawn : null);
+    this.handEl.style.setProperty('--hw', hw.toFixed(2) + 'px'); this.handEl.style.setProperty('--hh', hh.toFixed(2) + 'px'); this.tb.style.setProperty('--hh1', hh.toFixed(2) + 'px');
     this.tb.classList.toggle('onerow', oneRow);
     const keep = new Set(slots.map(s => s.id));
     for (const [id, el] of this.ht) if (!keep.has(id)) { el.remove(); this.ht.delete(id); }
@@ -86,7 +89,7 @@ export class View {
       } else if (!jump) el.classList.remove('new');
       const tr = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`;
       if (el.style.transform !== tr) el.style.transform = tr;
-      el.classList.toggle('drawn', !!s.drawn);
+      el.classList.toggle('drawn', !!s.drawn); this.label(el);
       if (!el.isConnected) this.handEl.append(el);
     }
     // DOM 順序＝視覺順序（鍵盤與讀屏）
@@ -94,17 +97,20 @@ export class View {
     if (this.sel != null && !keep.has(this.sel)) this.select(null);
     if (jump) { this.handEl.classList.add('still'); void this.handEl.offsetWidth; this.handEl.classList.remove('still'); }
   }
+  label(el) { const s = nameOf(+el.dataset.k) + (el.classList.contains('drawn') ? '，剛摸的' : '') + (el.classList.contains('ting') ? '，打這張就聽牌' : ''); if (el.getAttribute('aria-label') !== s) el.setAttribute('aria-label', s); }
+  /** 給螢幕報讀的一句話 */
+  hear(x) { this.$('[data-sr]').textContent = x; }
   select(id) {
-    if (this.sel != null) this.ht.get(this.sel)?.classList.remove('sel');
+    if (this.sel != null) { const o = this.ht.get(this.sel); o?.classList.remove('sel'); o?.setAttribute('aria-pressed', 'false'); }
     this.sel = id; const el = id == null ? null : this.ht.get(id);
-    el?.classList.add('sel');
+    el?.classList.add('sel'); el?.setAttribute('aria-pressed', 'true');
     this.tb.querySelectorAll('.t.same').forEach(x => x.classList.remove('same'));
     if (el) this.tb.querySelectorAll(`.mid .t[data-k="${kindOf(id)}"], .ms .t[data-k="${kindOf(id)}"]`).forEach(x => x.classList.add('same'));
   }
   marks(plan, danger) {
     for (const [, el] of this.ht) {
       const k = +el.dataset.k, p = plan?.get(k); el.classList.toggle('ting', !!p?.waits?.length);
-      el.dataset.dg = danger?.[k] || '';
+      el.dataset.dg = danger?.[k] || ''; this.label(el);
     }
   }
   river(s) {
@@ -116,7 +122,7 @@ export class View {
       c.classList.toggle('gone', !!x.claimed); c.classList.toggle('fresh', this.fresh.has(x.id)); c.classList.remove('last');
     });
     if (L) {   // 牌太多就把這家的牌河縮小一點，永遠不會蓋到別人
-      const { w, sc, tp, sr, tr } = L.river, W = (s % 2 ? sc : tp) * w, R = s % 2 ? sr : tr; let rw = w;
+      const { sc, tp, sr, tr } = L.river, w = s % 2 ? L.river.w : L.river.wt, W = (s % 2 ? sc : tp) * w, R = s % 2 ? sr : tr; let rw = w;
       while (rw > 8 && Math.ceil(n / Math.floor((W + .5) / rw)) * rw * 4 / 3 > R * w * 4 / 3 + 1) rw -= .5;
       el.style.setProperty('--rw', rw + 'px');
     }

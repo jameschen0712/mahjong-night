@@ -9,7 +9,8 @@ import * as fx from '../fx.js';
 import * as audio from '../audio.js';
 import { t, tk, meldHtml, pic, signed, pts } from './table-view.js';
 import { actionText, plain } from './table-hints.js';
-import { data } from '../store.js';
+import { data, levelOf } from '../store.js';
+import { rewardsBetween, venueInfo, rankTitle } from '../progress.js';
 import { esc } from './app.js';
 
 const nameOfSeat = (m, s) => s ? CHAR_BY_ID[m.seats[s - 1]]?.name || '對手' : data().name || '你';
@@ -21,7 +22,8 @@ const words = n => n >= 88 ? '判斷很準' : n >= 74 ? '打得不錯' : n >= 62
 function handRow(m, s, win, cls = '') {
   const S = m.s, real = win && !win.flowerWin, base = real ? win.hand.slice() : S.hands[s].slice(); let last = '';
   if (real) { base.splice(base.indexOf(win.winId), 1); last = t(win.winId, 'win-tile'); }
-  return `<div class="rh ${cls}">${S.melds[s].map(meldHtml).join('')}<span class="hd">${base.map(i => t(i)).join('')}${last}</span></div>`;
+  const N = base.length + (last ? 1 : 0);   // 超過一排時上下兩排盡量一樣長
+  return `<div class="rh ${cls}">${S.melds[s].map(meldHtml).join('')}<span class="hd"${cls ? ` style="--per:${N <= 9 ? N : Math.ceil(N / 2)}"` : ''}>${base.map(i => t(i)).join('')}${last}</span></div>`;
 }
 /** 大家聽什麼（局後攤牌才顯示） */
 function waitText(m, s) {
@@ -57,6 +59,14 @@ function topHtml(m, tag) {
   return `<section class="rtop ${cls}"><h2>${h}</h2><p>${p}</p><div class="pay">${[0, 1, 2, 3].map(s => { const d = r.delta[s], win = w.includes(s); return `<div class="${win ? 'w' : d < 0 ? 'l' : ''}" data-cell="${s}">${avatar(m, s, win ? 'win' : d < 0 ? 'shock' : 'idle')}<b>${nm(s)}</b><span class="d num" data-d="${s}">${d ? signed(d) : '0'}</span><small>${tag(s) || '&nbsp;'}</small></div>`; }).join('')}</div></section>`;
 }
 
+/** 經驗條：從 from 長到現在，寫清楚下一個會拿到什麼 */
+function xpHtml(from, label) {
+  const now = data().xp, a = levelOf(Math.min(from ?? now, now)), b = levelOf(now), next = rewardsBetween(b.level, 30).find(r => r.type !== 'title');
+  return `<section class="xpb" data-xp="${(b.into / b.need).toFixed(3)}"><div><b>${b.level} 級・${esc(rankTitle(b.level))}</b><span class="num">${label} <em>+${now - (from ?? now)}</em> 經驗</span></div><div class="bar"><i style="--v:${a.level === b.level ? (a.into / a.need).toFixed(3) : 0}"></i></div><small>${b.level >= 30 ? '已經是最高等級' : `再 ${b.need - b.into} 經驗升級${next ? `・${next.level} 級拿到${next.type === 'back' ? '牌背' : '桌布'}「${esc(next.name)}」` : ''}`}</small></section>`;
+}
+const growXp = (over, ms) => { const e = over.querySelector('.xpb'); if (e) setTimeout(() => { if (e.isConnected) e.querySelector('i').style.setProperty('--v', e.dataset.xp); }, ms); };
+const levelBanner = (over, p, ms) => { if (p?.levelUp) setTimeout(() => { if (!over.hidden && over.querySelector('.xpb')) { audio.sfx('level'); fx.banner(`升到${p.levelUp.to}級\n${p.levelUp.title}`, 'level'); } }, ms); };
+
 export function handResult(over, m, { prog, animate = true, on }) {
   const r = m.last.result, S = m.s, mine = r.winners.find(w => w.seat === 0), lost = r.type === 'ron' && r.loser === 0;
   const nm = s => esc(nameOfSeat(m, s)), hs = handScore(m.last.judges), avg = hs == null ? null : Math.round(hs), lists = [], u = S.opts;
@@ -75,12 +85,14 @@ export function handResult(over, m, { prog, animate = true, on }) {
   const bad = worst(m.last.judges), retry = m.mode === 'retry';
   const review = `<section class="rw"><div class="hd2"><span>${avg == null ? '這局的決定' : words(avg)}</span>${avg == null ? '' : `<span class="chip ${avg >= 90 ? 'good' : avg >= 78 ? 'ok' : avg >= 62 ? 'minor' : 'bad'}">決策 ${avg} 分</span>`}</div>
     ${bad.length ? bad.map(j => missRow(j, retry ? '<span></span>' : `<button class="btn small ghost press" data-retry="${j.step}" aria-label="從這裡重打">重打</button>`, m.last)).join('') : `<p class="muted">${avg == null ? '這局沒有遇到有差別的選擇。' : '這局沒有明顯失誤。輸贏看運氣，判斷是你的。'}</p>`}</section>`;
-  over.innerHTML = `<div class="over-in">${topHtml(m, tag)}${wins}${prog ? unlockHtml(prog) : ''}${review}<section class="seats"><div class="hd2">攤牌看看</div>${seats}</section></div>
+  over.innerHTML = `<div class="over-in">${topHtml(m, tag)}${wins}${prog ? xpHtml(m.xpH, '這局') + unlockHtml(prog) : ''}${review}<section class="seats"><div class="hd2">攤牌看看</div>${seats}</section></div>
     <div class="over-foot">${retry ? '' : `<button class="btn ghost press" data-a="leave">先離開</button>`}<button class="btn big main press" data-a="next">${retry ? '看比較' : isLast(m) ? '看整場成績' : '下一局'}${icon('next')}</button></div>`;
   over.hidden = false;
   over.onclick = e => { const b = e.target.closest('[data-retry]'), a = e.target.closest('[data-a]')?.dataset.a; if (b) on.retry(+b.dataset.retry); else if (a === 'next') on.next(); else if (a === 'leave') on.leave(); };
   [...over.querySelectorAll('[data-list]')].forEach((el, i) => { if (lists[i].length) fx.taiList(el, lists[i]); });
+  growXp(over, animate ? 700 : 0);
   if (!animate) { fx.skip(); return; }
+  levelBanner(over, prog, 2300);
   over.querySelectorAll('.pay > div').forEach((e, i) => { e.style.setProperty('--d', 80 + i * 60 + 'ms'); e.classList.add('pop-in'); });
   for (let s = 0; s < 4; s++) if (r.delta[s]) fx.countUp(over.querySelector(`[data-d="${s}"]`), 0, r.delta[s], signed);
   if (mine) { fx.winReveal([...over.querySelectorAll('.rh.big .t')]); fx.confetti(); audio.sfx('coin'); }
@@ -110,16 +122,19 @@ export function matchSummary(over, m, { final = {}, on }) {
   const stars = mk ? `<div class="stars">${[['done', '打完整場', '有打完就有'], ['score', `決策 ${avg} 分`, `${v.targetScore} 分過關`], ['rank', `第 ${me} 名`, '前兩名過關']].map(([k, l, q]) => `<i class="${mk[k] ? 'on' : ''}">${icon(mk[k] ? 'star' : 'starEmpty')}<b>${l}</b><small>${q}</small></i>`).join('')}</div>` : '';
   const title = boss ? beat ? `贏過${esc(CHAR_BY_ID[v.boss].name)}了` : `${esc(CHAR_BY_ID[v.boss].name)}守住了位子` : `第 ${'一二三四'[me - 1]} 名`;
   const text = boss ? beat ? '這張桌子，今晚算你的。' : '輸了沒有懲罰，隨時可以再來一次。' : verdict(m, me);
-  const fwd = final.story || m.mode !== 'free', again = !final.story && !(boss && !beat);
+  const duel = !boss && m.mode === 'career' && !final.story && (x => x.bossReady && !x.bossBeaten)(venueInfo(m.venue));   // 星星夠了：直接從這裡挑戰，不必繞回地圖
+  const fwd = final.story || boss || duel, again = !final.story && !(boss && !beat);
   over.innerHTML = `<div class="over-in"><section class="sum"><p class="muted">${esc(v?.name || '')}・共 ${m.history.length} 局</p><h2 class="rk" ${boss ? 'style="font-size:38px"' : ''}>${title}</h2>${stars}<p>${text}</p></section>
     <section class="seats">${order.map(s => `<div class="seatrow ${s ? '' : 'me'} ${rk[s] === 1 ? 'w' : ''}">${avatar(m, s, rk[s] === 1 ? 'win' : 'idle')}<div class="n">${esc(nameOfSeat(m, s))}<small>第 ${rk[s]} 名・胡 ${m.history.filter(h => h.winners.includes(s)).length} 次・放槍 ${m.history.filter(h => h.type === 'ron' && h.loser === s).length} 次</small></div><span></span><span class="p num">${pts(m.points[s])}</span></div>`).join('')}</section>
-    <section class="rw"><div class="cmp2"><div><b class="num">${avg}</b><br><span>決策平均</span></div><div><b class="num">${m.scores.filter(x => x >= 100).length}</b><br><span>好棋</span></div><div><b class="num">+${final.xp || 0}</b><br><span>整場經驗</span></div></div></section>
-    ${un ? `<section class="unl"><div>${icon('table')}<span>新的牌桌開了：${esc(un.name)}</span></div></section>` : ''}${unlockHtml(final)}<section class="paper"><b>打牌小抄</b><p>${esc(tip())}</p></section></div>
-    <div class="over-foot"><button class="btn ghost press" data-a="home">${m.mode === 'free' ? '回首頁' : '回地圖'}</button>${again ? `<button class="btn press ${fwd ? '' : 'big main'}" data-a="again">再來一場</button>` : ''}${fwd ? `<button class="btn big main go press" data-a="go">${final.story ? '接下來' : boss && !beat ? '再挑戰' : '下一步'}${icon('next')}</button>` : ''}</div>`;
+    <section class="rw"><div class="cmp2"><div><b class="num">${avg}</b><br><span>決策平均</span></div><div><b class="num">${m.scores.filter(x => x >= 100).length}</b><br><span>好棋</span></div><div><b class="num">${m.history.filter(h => h.winners.includes(0)).length}</b><br><span>胡牌</span></div></div></section>
+    ${xpHtml(m.xpM, '整場')}${un ? `<section class="unl"><div>${icon('table')}<span>新的牌桌開了：${esc(un.name)}</span></div></section>` : ''}${unlockHtml(final)}<section class="paper"><b>打牌小抄</b><p>${esc(tip())}</p></section></div>
+    <div class="over-foot"><button class="btn ghost press" data-a="home">${m.mode === 'free' ? '回首頁' : '回地圖'}</button>${again ? `<button class="btn press ${fwd ? '' : 'big main'}" data-a="again">再來一場</button>` : ''}${fwd ? `<button class="btn big main go press" data-a="${duel ? 'duel' : 'go'}">${final.story ? '接下來' : duel ? `挑戰${esc(CHAR_BY_ID[v.boss].name)}` : boss && !beat ? '再挑戰' : '下一步'}${icon(duel ? 'crown' : 'next')}</button>` : ''}</div>`;
   over.hidden = false;
   over.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) on(a, { beat }); };
   const got = [...over.querySelectorAll('.stars .on .ico')]; if (got.length) { fx.starReveal(got); audio.sfx('star'); }
-  if (me === 1 || beat) fx.confetti();
+  growXp(over, beat ? 2300 : 900);
+  if (beat) { audio.sfx('level'); fx.banner(`贏過${CHAR_BY_ID[v.boss].name}\n這張桌子，今晚算你的`, 'clear'); } else if (me === 1) fx.confetti();
+  if (!beat) levelBanner(over, final, 1500);
 }
 const tip = () => { const a = TIPS[Math.floor(Math.random() * TIPS.length)]; return typeof a === 'string' ? a : a?.text || a?.body || a?.title || ''; };
 
