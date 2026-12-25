@@ -62,7 +62,7 @@ function topHtml(m, tag) {
 /** 經驗條：從 from 長到現在，寫清楚下一個會拿到什麼 */
 function xpHtml(from, label) {
   const now = data().xp, a = levelOf(Math.min(from ?? now, now)), b = levelOf(now), next = rewardsBetween(b.level, 30).find(r => r.type !== 'title');
-  return `<section class="xpb" data-xp="${(b.into / b.need).toFixed(3)}"><div><b>${b.level} 級・${esc(rankTitle(b.level))}</b><span class="num">${label} <em>+${now - (from ?? now)}</em> 經驗</span></div><div class="bar"><i style="--v:${a.level === b.level ? (a.into / a.need).toFixed(3) : 0}"></i></div><small>${b.level >= 30 ? '已經是最高等級' : `再 ${b.need - b.into} 經驗升級${next ? `・${next.level} 級拿到${next.type === 'back' ? '牌背' : '桌布'}「${esc(next.name)}」` : ''}`}</small></section>`;
+  return `<section class="xpb" data-xp="${(b.into / b.need).toFixed(3)}"><div><b>${b.level} 級・${esc(rankTitle(b.level))}</b><span class="num">${label} <em>+${Math.max(0, now - (from ?? now))}</em> 經驗</span></div><div class="bar"><i style="--v:${a.level === b.level ? (a.into / a.need).toFixed(3) : 0}"></i></div><small>${b.level >= 30 ? '已經是最高等級' : `再 ${b.need - b.into} 經驗升級${next ? `・${next.level} 級拿到${next.type === 'back' ? '牌背' : '桌布'}「${esc(next.name)}」` : ''}`}</small></section>`;
 }
 const growXp = (over, ms) => { const e = over.querySelector('.xpb'); if (e) setTimeout(() => { if (e.isConnected) e.querySelector('i').style.setProperty('--v', e.dataset.xp); }, ms); };
 const levelBanner = (over, p, ms) => { if (p?.levelUp) setTimeout(() => { if (!over.hidden && over.querySelector('.xpb')) { audio.sfx('level'); fx.banner(`升到${p.levelUp.to}級\n${p.levelUp.title}`, 'level'); } }, ms); };
