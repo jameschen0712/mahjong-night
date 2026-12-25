@@ -25,7 +25,7 @@ function stop(v, next) {
   const x = venueInfo(v.id), boss = CHAR_BY_ID[v.boss], now = next.venue === v.id && next.type !== 'done';
   const tag = x.locked ? `${icon('lock')}先贏過${CHAR_BY_ID[x.needs.boss].name}` : x.bossBeaten ? `${icon('crown')}贏過${boss.name}了` : x.bossReady ? `${boss.name}在等你` : x.stars ? `再 ${BOSS_STARS - x.stars} 顆星，${boss.name}就上桌` : '可以開打';
   return `<li class="cr-stop ${x.locked ? 'locked' : ''} ${now ? 'now' : ''} ${x.bossBeaten ? 'done' : ''}" style="--ac:${v.accent}"><button class="cr-card press" data-v="${v.id}" ${x.locked ? 'aria-disabled="true"' : ''}>
-    <span class="cr-pic">${thumbOf(v.id)}</span>
+    <span class="cr-pic" aria-hidden="true">${thumbOf(v.id)}</span>
     <span class="cr-boss ${x.bossReady || x.bossBeaten ? '' : 'shade'}">${portrait(v.boss, x.bossBeaten ? 'happy' : 'idle')}</span>
     <span class="cr-info"><small>第${NTH[x.index]}夜</small><b>${esc(v.name)}</b>${stars(x.stars)}<em>${tag}</em></span></button></li>`;
 }

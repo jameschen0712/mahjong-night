@@ -7,7 +7,6 @@ import { go, sheet, confirmBox, toast, current, report, holdNew } from './app.js
 import * as store from '../store.js';
 import { esc, on } from './pagekit.js';
 import { createCloud } from '../cloud.js';
-import { merge, portable, absorb } from '../cloud-merge.js';
 import { ACHIEVEMENTS } from '../content.js';
 import { rankTitle } from '../progress.js';
 
@@ -85,11 +84,16 @@ async function logout() {
 
 // ───── 什麼時候同步 ─────
 // 打完一局後幾秒；其他改動 30 秒內（牌桌上 3 分鐘內）；切出去時；切回來時；網路恢復時。已經排好更早的就不往後延。
-export function later(ms) { if (mode() !== 'on' || (timer && due <= Date.now() + ms)) return; clearTimeout(timer); due = Date.now() + ms; timer = setTimeout(() => sync(), ms); }
+// hold：額度用完或權限被拒，這段時間不管打幾局、切幾次畫面都不再去連（按「立刻同步」例外）
+let hold = 0; const clock = () => performance.now();
+export function later(ms) { ms = Math.max(ms, hold - clock()); if (mode() !== 'on' || (timer && due <= Date.now() + ms)) return; clearTimeout(timer); due = Date.now() + ms; timer = setTimeout(() => sync(), ms); }
+const wake = () => { if (clock() >= hold) sync(); else later(0); };
 export async function sync(hello) {
-  clearTimeout(timer); timer = 0; if (mode() !== 'on') return; const uid = st.user.uid; st.phase = 'busy'; st.msg = ''; dirty = false; tell();
+  clearTimeout(timer); timer = 0; if (mode() !== 'on') return;
+  if (st.phase === 'wait' && busy()) return later(20000);   // 等玩家離開牌桌就好，不用一直去問雲端
+  const uid = st.user.uid; st.phase = 'busy'; st.msg = ''; dirty = false; tell();
   try {
-    const r = await cloud.sync(uid); if (st.user?.uid !== uid) return; retry = 0;
+    const r = await cloud.sync(uid); if (st.user?.uid !== uid) return; retry = hold = 0;
     if (r.type === 'other' || r.type === 'away') { st.phase = 'idle'; return tell(); }
     if (r.type === 'later') { st.phase = 'wait'; dirty = true; later(20000); return tell(); }
     st.phase = 'ok'; st.at = Date.now();
@@ -101,7 +105,8 @@ export async function sync(hello) {
     if (st.user?.uid !== uid) return; const code = e?.code || ''; console.warn('[cloud]', code || e); dirty = true;
     st.phase = navigator.onLine === false || /unavailable|timeout|network|unknown/.test(code) || /fetch|network|load failed/i.test(e?.message || '') ? 'offline' : 'error';
     st.msg = /resource-exhausted/.test(code) ? '今天的免費額度用完了，之後會自動補上。' : /permission-denied|unauthenticated|user-token-expired/.test(code) ? '登入過期了，請登出再登入一次。' : '';
-    later(/resource-exhausted/.test(code) ? 1800000 : Math.min(600000, 15000 * 2 ** retry++)); if (hello) toast('登入了，但還沒同步成功，會自動再試', 3500);
+    if (/resource-exhausted|permission-denied/.test(code)) hold = clock() + 1800000;
+    later(Math.min(600000, 15000 * 2 ** retry++)); if (hello) toast('登入了，但還沒同步成功，會自動再試', 3500);
   }
   tell();
 }
@@ -114,8 +119,8 @@ function redraw() {
 export function start() {
   if (!official()) return; holdNew(joining);
   store.onSave(why => { dirty = true; if (why === 'hand') later(5000); else later(busy() ? 180000 : 30000); });
-  addEventListener('online', () => { if (cloud.link() && !B) prepare().catch(() => {}); else sync(); });
-  document.addEventListener('visibilitychange', () => { if (mode() !== 'on') return; if (document.hidden ? dirty : Date.now() - st.at > 60000) sync(); });
+  addEventListener('online', () => { if (cloud.link() && !B) prepare().catch(() => {}); else wake(); });
+  document.addEventListener('visibilitychange', () => { if (mode() !== 'on') return; if (document.hidden ? dirty : Date.now() - st.at > 60000) wake(); });
   const load = n => prepare().catch(() => { st.phase = 'offline'; tell(); setTimeout(() => { if (!B) load(n + 1); }, Math.min(300000, 15000 * 2 ** n)); });
   if (cloud.link()) setTimeout(() => load(0), 1200);
 }
@@ -132,8 +137,7 @@ export const importText = () => cloud.link() ? '備份會和現在的進度合�
 export async function importAll(text) {
   if (!cloud.link()) return store.importAll(text);
   if (mode() === 'on') await Promise.race([sync(), new Promise(r => setTimeout(r, 8000))]);   // 先把這台還沒上傳的送出去，合併才不會少算
-  await store.importAll(text, (d, x) => { absorb(d, merge(null, portable(x), portable(d), { peak: true }).save); store.settled(); });
-  cloud.mixed(); sync();
+  await cloud.restore(text); sync();
 }
 
 // ───── 畫面 ─────

@@ -47,7 +47,7 @@ export function matchInfo() {
 /** 開新桌。有未完成的牌局會先問；next 可換成先播劇情等其他畫面 */
 export function startTable(params, open = () => go('table', params)) {
   const m = matchInfo();
-  if (!m) return open();
+  if (!m || params.mode === 'retry') return open();   // 重打另外存，不會動到還沒打完的那一桌
   const s = sheet({ title: '有一桌還沒打完', cls: 'confirm', html: `<p>${esc(m.text)}</p><p class="muted">開新的一桌，舊的那桌就不留了。</p><div class="stack"><button class="btn main press" data-k>${icon('play')}繼續那一桌</button><button class="btn ghost press" data-n>開新的</button></div>` });
   on(s.el, { '[data-k]': () => { s.close(); go('table', { resume: true }); }, '[data-n]': () => { s.close(); update(d => { d.match = null; }); open(); } });
 }

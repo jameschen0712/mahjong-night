@@ -11,14 +11,15 @@ registerHooks({
 export const copy = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 export const LS = () => { const m = {}; return { m, full: false, getItem: k => k in m ? m[k] : null, setItem(k, v) { if (this.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); m[k] = String(v); }, removeItem: k => { delete m[k]; } }; };
 /** 只做到 store.js 用得到的 IndexedDB */
+/** down＝true：瀏覽器的 IndexedDB 連不上（iPhone 從背景回來偶爾會這樣） */
 export function IDB() {
-  const rows = new Map(), later = f => setImmediate(f), ask = v => { const q = { result: v }; later(() => q.onsuccess?.()); return q; };
+  const rows = new Map(), box = { rows, down: false }, later = f => setImmediate(f), ask = v => { const q = { result: v }; later(() => q.onsuccess?.()); return q; };
   const store = { getAll: () => ask([...rows.keys()].sort().map(k => copy(rows.get(k)))), getAllKeys: () => ask([...rows.keys()].sort()), get: k => ask(copy(rows.get(k))), put: v => { rows.set(v.id, copy(v)); return ask(v.id); }, delete: k => { rows.delete(k); return ask(); }, clear: () => { rows.clear(); return ask(); } };
-  return { rows, open() { const q = {}; later(() => { q.result = { createObjectStore() {}, close() {}, transaction() { const t = { objectStore: () => store }; later(() => later(() => t.oncomplete?.())); return t; } }; q.onsuccess?.(); }); return q; } };
+  return Object.assign(box, { open() { const q = {}; later(() => { if (box.down) { q.error = new Error('idb'); return q.onerror?.(); } q.result = { createObjectStore() {}, close() {}, transaction() { if (box.down) throw Object.assign(new Error('idb'), { name: 'InvalidStateError' }); const t = { objectStore: () => store }; later(() => later(() => t.oncomplete?.())); return t; } }; q.onsuccess?.(); }); return q; } });
 }
 let no = 0;
-export async function device(cloud, { ls = LS(), idb = IDB(), name = 'd' + ++no, session = 0, open = true } = {}) {
-  const mine = +name.slice(1), skew = 864e5 * mine + mine * 7331; class D extends Date { constructor(...a) { a.length ? super(...a) : super(D.now()); } static now() { return Date.now() - skew; } }
+export async function device(cloud, { ls = LS(), idb = IDB(), name = 'd' + ++no, session = 0, open = true, clock } = {}) {
+  const mine = +name.slice(1), skew = 864e5 * mine + mine * 7331; class D extends Date { constructor(...a) { a.length ? super(...a) : super(D.now()); } static now() { return clock ? Date.now() + clock.ms : Date.now() - skew; } }
   DEV[name] = { localStorage: ls, indexedDB: idb, Date: D };
   const q = `?dev=${name}.s${session}`, at = f => import(new URL(`../../js/${f}`, import.meta.url).href + q);
   const store = await at('store.js'), progress = await at('progress.js'), M = await at('cloud-merge.js'), { createCloud, BATCH, CLOUD_HANDS } = await at('cloud.js');
@@ -27,7 +28,7 @@ export async function device(cloud, { ls = LS(), idb = IDB(), name = 'd' + ++no,
   const d = { name, ls, idb, store, progress, M, cloud: c, flags, BATCH, CLOUD_HANDS, data: store.data, now: D.now,
     sync: (u = 'u') => c.sync(u), join: (u = 'u') => c.join(u, u.toUpperCase()), ids: () => store.handIds(), view: () => M.portable(store.data()),
     /** 關掉重開：只剩存在硬碟裡的東西 */
-    reopen: () => device(cloud, { ls, idb, name, session: session + 1 }),
+    reopen: () => device(cloud, { ls, idb, name, session: session + 1, clock }),
     async play(n = 1, { win = false, size = 0, mode = 'free' } = {}) {
       const out = [];
       for (let i = 0; i < n; i++) {

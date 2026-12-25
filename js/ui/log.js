@@ -4,7 +4,7 @@ import { hands } from '../store.js';
 import { VENUE_BY_ID } from '../content.js';
 import { avgOf } from '../progress.js';
 import { matchScore } from '../coach-score.js';
-import { icon, on, pts, when, charName, MODE, tiles } from './pagekit.js';
+import { icon, on, pts, when, charName, MODE, tiles, esc } from './pagekit.js';
 import * as audio from '../audio.js';
 
 export const isMiss = j => j.grade === 'minor' || j.grade === 'bad';
@@ -28,7 +28,7 @@ export function mount(root, { filter } = {}) {
   const list = root.querySelector('.lg-list');
   const row = h => {
     const [t, c, sub] = outcome(h), avg = avgOf(h.judges), n = (h.judges || []).filter(isMiss).length, win = (h.result?.winners || []).find(w => w.seat === 0) || h.result?.winners?.[0], d = h.delta?.[0] ?? h.result?.delta?.[0] ?? 0;
-    return `<button class="lg-row press" data-id="${h.id}"><span class="lg-res ${c}">${t}</span><span class="lg-mid"><b>${VENUE_BY_ID[h.venue]?.name || '牌桌'}</b><small>${MODE[h.mode] || ''}・${when(h.t)}</small><small class="lg-sub">${win?.winId != null ? tiles([win.winId], { w: 16 }) : ''}${sub}</small></span>
+    return `<button class="lg-row press" data-id="${h.id}"><span class="lg-res ${c}">${t}</span><span class="lg-mid"><b>${VENUE_BY_ID[h.venue]?.name || '牌桌'}</b><small>${MODE[h.mode] || ''}・${when(h.t)}</small><small class="lg-sub">${win?.winId != null ? tiles([win.winId], { w: 16 }) : ''}${esc(sub)}</small></span>
       <span class="lg-num"><b class="num ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${pts(d)}</b>${avg === null ? '' : `<small>決策 ${Math.round(avg)}</small>`}${n ? `<i class="chip minor">${n} 個失誤</i>` : avg === null ? '' : `<i class="chip good">無失誤</i>`}</span></button>`;
   };
   function paint() {

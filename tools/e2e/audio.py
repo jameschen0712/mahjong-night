@@ -8,11 +8,11 @@ IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.1
 AN = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'
 INIT = """{const A=AudioContext,ios=/iPhone/.test(navigator.userAgent);window.__c=[];window.__by=[];
 window.AudioContext=class extends A{constructor(...a){super(...a);__c.push(this);__by.push(window.event?.type||'');if(ios&&window.event?.type==='pointerdown')this.zombie=1}
- get currentTime(){return window.__stuck||this.stuck?0:super.currentTime}}
+ get currentTime(){return window.__noClock||this.stuck?0:super.currentTime}}
 const cn=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d,...r){if(d instanceof AudioDestinationNode&&d.context.__an===undefined&&d.context instanceof A){const n=d.context.__an=d.context.createAnalyser();n.fftSize=2048}
  if(d instanceof AudioDestinationNode&&d.context.__an)cn.call(this,d.context.__an);return cn.call(this,d,...r)};
 window.__vis=v=>{for(const k of['hidden'])Object.defineProperty(document,k,{value:v,configurable:true});Object.defineProperty(document,'visibilityState',{value:v?'hidden':'visible',configurable:true});if(v&&ios)__c.forEach(c=>c.zombie=1);document.dispatchEvent(new Event('visibilitychange'))};
-window.__level=async ms=>{let m=0,b=new Float32Array(2048);const e=performance.now()+ms;while(performance.now()<e){const c=__c.at(-1);if(c&&!c.zombie&&c.state==='running'&&!window.__stuck&&!c.stuck){c.__an.getFloatTimeDomainData(b);for(const x of b)m=Math.max(m,Math.abs(x))}await new Promise(r=>setTimeout(r,25))}return +m.toFixed(4)}}"""
+window.__level=async ms=>{let m=0,b=new Float32Array(2048);const e=performance.now()+ms;while(performance.now()<e){const c=__c.at(-1);if(c&&!c.zombie&&c.state==='running'&&!window.__noClock&&!c.stuck){c.__an.getFloatTimeDomainData(b);for(const x of b)m=Math.max(m,Math.abs(x))}await new Promise(r=>setTimeout(r,25))}return +m.toFixed(4)}}"""
 
 def run(b, name, ua):
     ios = name == 'iPhone'; T = lambda s: f'{name} {s}'
@@ -81,9 +81,9 @@ def run(b, name, ua):
     ok(T('來電後點一下恢復'), D()['state'] == 'running' and tip() == 0, D())
     if ios: ok(T('來電後真的有聲音'), level() > .01)
     # 完全起不來的環境（某些內建瀏覽器）：不會每點一下就重建一次
-    g.evaluate("window.__stuck=1"); w(5200); n = D()['n']
+    g.evaluate("window.__noClock=1"); w(5200); n = D()['n']
     for _ in range(9): corner(); w(1100)
-    ok(T('永遠沒聲音時會退避、提示收掉'), D()['n'] - n <= 3 and tip() == 0, D()['n'] - n); g.evaluate("window.__stuck=0"); leave(400); corner(); w(1500); ok(T('退避後切出去再回來會重新試'), level() > .01 and tip() == 0)
+    ok(T('永遠沒聲音時會退避、提示收掉'), D()['n'] - n <= 3 and tip() == 0, D()['n'] - n); g.evaluate("window.__noClock=0"); leave(400); corner(); w(1500); ok(T('退避後切出去再回來會重新試'), level() > .01 and tip() == 0)
     ms = g.evaluate("(()=>{__vis(true);__vis(false);const t=performance.now();document.dispatchEvent(new Event('touchend'));return performance.now()-t})()"); w(1500); ok(T('重建不卡') if ios else T('手勢處理很快'), ms < 60 and level() > .01, f'{ms:.1f}ms')
 
     # ── 靜音 ──

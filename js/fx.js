@@ -971,7 +971,8 @@ export function speech(seatEl, text, { polite = false, gap = 15 } = {}) {
     });
     if (polite && best.cost > 6500) { b.remove(); return; }
     b.style.left = `${best.R[0]}px`; b.style.top = `${best.R[1]}px`;
-    const { d, x, y } = best, tx = clamp(p.x - best.R[0], 20, w - 20), ty = clamp(p.y - best.R[1], 16, h - 16);
+    const { x, y } = best, d = best.d === 'up' || best.d === 'down' ? best.d : p.y < best.R[1] ? 'down' : p.y > best.R[3] ? 'up' : best.d;   // 泡泡被擠到斜角時，尾巴改從上下緣伸出去，才不會指到隔壁的人
+    const tx = clamp(p.x - best.R[0], 20, w - 20), ty = clamp(p.y - best.R[1], 16, h - 16);
     const flip = p.x < x ? -1 : 1;
     const T = { up: [tx, h, 0], down: [tx, 0, 180], right: [0, ty, 90], left: [w, ty, -90] }[d];
     tail.style.left = `${T[0] - 13}px`; tail.style.top = `${T[1] - 10.5}px`;

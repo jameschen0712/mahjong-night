@@ -253,3 +253,6 @@ body:has(.screen-table .over:not([hidden])) #toast, body:has(.screen-table):has(
 }
 /* 吃碰五組（很少見）：稍微縮小，不壓到自己的資訊列 */
 .small:not(.wide) :is(.s1, .s3) .ms[data-n="5"] { --mw: calc((var(--sidew) - 4px) / 3 * .84); gap: 2px; } .wide.low :is(.s1, .s3) .ms[data-n="5"] { --mw: 18px; gap: 2px 6px; }
+/* 橫放手機：吃碰多了以後，連擊數不壓到自己的牌組；窄一點的手機，對家四、五組牌不蓋住他的點數 */
+.wide.low:has(.mine .ml) .cb { display: none; }
+@media (max-width: 720px) { .wide.low .s2 .ms:is([data-n="4"], [data-n="5"]) { --mw: 12px; gap: 3px; } .wide.low .s2 .ms[data-n="5"] { --mw: 10px; } }

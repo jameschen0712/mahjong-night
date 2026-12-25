@@ -35,7 +35,7 @@ export function mount(root, { handId, step } = {}) {
   root.innerHTML = `${header('重播', `<button class="btn small press" data-open aria-pressed="false">${icon('eye')}攤牌</button>`)}<div class="rp-body"><div class="empty">正在翻牌譜</div></div>`;
   const body = root.querySelector('.rp-body'), $ = s => root.querySelector(s);
   const stateAt = n => { const s = newHand(rec.params); start(s); for (let i = 0; i < n; i++) act(s, rec.actions[i].seat, rec.actions[i].action); return s; };
-  const name = seat => charName(seat ? rec.seats?.[seat - 1] : null);
+  const name = seat => esc(charName(seat ? rec.seats?.[seat - 1] : null));   // 自己的名字可以打任何字
 
   function river(s, seat) {
     const r = s.rivers[seat], n = r.length - 1;

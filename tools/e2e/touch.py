@@ -118,6 +118,15 @@ with sync_playwright() as p:
         step(g)
     ok('重打到比較畫面', g.locator('.over .cmp2').count() == 1, f'{time.time() - t1:.0f} 秒'); shot(g, 'play-retry'); g.locator('.over-foot [data-a=done]').tap(); g.wait_for_timeout(500); ok('重打完可以離開', g.evaluate("__mj.screen()") != 'table')
 
+    # 有一桌還沒打完時去重打：不可以把那一桌弄丟
+    go(g, 'title'); go(g, 'table', FREE % (2, 31)); g.wait_for_function(MYTURN, timeout=90000); go(g, 'title'); go(g, 'log'); g.wait_for_selector('.lg-row'); g.locator('.lg-row').first.tap(); g.wait_for_selector('.rp-foot'); g.locator('.rp-foot [data-retry]').tap(); g.wait_for_timeout(900)
+    r = g.evaluate("__mj.state()?.mode"); go(g, 'title'); ok('重打不會動到還沒打完的那一桌', r == 'retry' and g.locator('[data-resume]').count() == 1, str(r))
+
+    # 從地圖出去、看完故事再回地圖兩次：按一次返回就回首頁
+    go(g, 'career')
+    for _ in range(2): g.evaluate("__mj.go('story',{part:'before',venue:'yard',next:{name:'career',params:{}}})"); g.wait_for_function("__mj.screen()==='story'"); g.wait_for_timeout(350); g.locator('[data-skip]').tap(); g.wait_for_function("__mj.screen()==='career'"); g.wait_for_timeout(350)
+    g.locator('[data-back]').first.tap(); g.wait_for_timeout(500); ok('從地圖按一次返回就回首頁', g.evaluate("__mj.screen()") == 'title')
+
     # ── 9. 教學從頭到尾 ──
     go(g, 'tutorial'); n = g.evaluate("async f=>(await eval(f)('./content.js')).TUTORIAL.length", MOD); z = []
     for i in range(n):

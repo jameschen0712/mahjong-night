@@ -37,7 +37,8 @@ function taiTable() {
   <section class="card stack"><h2 class="sub">不會重複算的</h2><ul class="ru-dot"><li>門清又自摸，算 3 台，不再各加 1。</li><li>暗刻只算最高的一種。</li><li>大小三元不加三元牌，大小四喜不加圈風、門風。</li><li>花槓不再加同一套裡的正花。</li><li>全求人、半求人不加獨聽。</li><li>嚦咕嚦咕不加門清、碰碰胡和暗刻，自摸只算 1 台。</li><li>天胡、地胡不加門清、自摸、獨聽、槓上開花和海底撈月。</li><li>八仙過海、七搶一只算 8 台，莊家台照加。</li></ul></section>`;
 }
 const CAT = [['basic', '基本'], ['play', '動作'], ['wait', '聽牌'], ['tai', '台數']];
-const words = () => `<p class="muted">點一下看意思。看過 <b class="num" data-read>${data().seen.terms.length}</b> / ${GLOSSARY.length}</p>${CAT.map(([c, t]) => `<section class="stack"><h2 class="sub">${t}</h2><div class="ru-words">${GLOSSARY.filter(g => g.cat === c).map(g => `<button class="ru-word ${data().seen.terms.includes(g.term) ? 'read' : ''}" data-w="${esc(g.term)}" aria-expanded="false">${esc(g.term)}</button>`).join('')}</div></section>`).join('')}`;
+const TERMS = new Set(GLOSSARY.map(g => g.term)).size;   // 莊家、自摸在兩類都有，只算一次
+const words = () => `<p class="muted">點一下看意思。看過 <b class="num" data-read>${data().seen.terms.length}</b> / ${TERMS}</p>${CAT.map(([c, t]) => `<section class="stack"><h2 class="sub">${t}</h2><div class="ru-words">${GLOSSARY.filter(g => g.cat === c).map(g => `<button class="ru-word ${data().seen.terms.includes(g.term) ? 'read' : ''}" data-w="${esc(g.term)}" data-c="${c}" aria-expanded="false">${esc(g.term)}</button>`).join('')}</div></section>`).join('')}`;
 const TABS = [['how', '怎麼打', HOW], ['tai', '台數表', taiTable], ['words', '用語', words]];
 export function mount(root, { tab = 'how' } = {}) {
   root.innerHTML = `${header('規則')}<div class="page"><div class="seg" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div><div class="stack ru-body"></div></div>`;
@@ -48,10 +49,10 @@ export function mount(root, { tab = 'how' } = {}) {
       const open = x.getAttribute('aria-expanded') === 'true';
       root.querySelectorAll('.ru-def').forEach(e => e.remove()); root.querySelectorAll('[aria-expanded="true"]').forEach(e => e.setAttribute('aria-expanded', 'false'));
       if (open) return;
-      const g = GLOSSARY.find(e => e.term === x.dataset.w), top = x.offsetTop; let last = x;
+      const g = GLOSSARY.find(e => e.term === x.dataset.w && e.cat === x.dataset.c), top = x.offsetTop; let last = x;
       while (last.nextElementSibling && last.nextElementSibling.offsetTop === top) last = last.nextElementSibling;
       const def = document.createElement('p'); def.className = 'ru-def paper'; def.innerHTML = `${g.tai ? `<b>${g.tai} 台</b>` : ''}${esc(g.def)}${EX[g.term] ? ex(EX[g.term], 20) : ''}`;
-      last.after(def); x.setAttribute('aria-expanded', 'true'); x.classList.add('read');
+      last.after(def); x.setAttribute('aria-expanded', 'true'); root.querySelectorAll('[data-w]').forEach(e => { if (e.dataset.w === g.term) e.classList.add('read'); });
       const r = onGlossary(g.term); root.querySelector('[data-read]').textContent = data().seen.terms.length; celebrate(r);
     },
   });

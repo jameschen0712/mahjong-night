@@ -41,5 +41,6 @@ async function init() {
   else if (!want && live === 'match' && d.match?.s) await go('table', { resume: true });
   else { if (d.retry) d.retry = null; await go(want && want !== 'title' ? want : 'title'); }
   if (!current()) { toast('首頁還沒準備好，先開一桌'); await go('table', { mode: 'free' }); }
+  if (!current()) window.__stuck?.();
 }
 init().catch(e => { report(e); toast('啟動時出了點狀況，請重新整理'); });

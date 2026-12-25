@@ -13,7 +13,7 @@ AUTH_KEY = f'firebase:authUser:{KEY}:[DEFAULT]'
 # 登入視窗要靠 Google 的 gapi 與 iframe 傳話：做一個最小的替身，選好帳號時由測試呼叫 __pick
 GAPI = '''window.gapi={load:(n,o)=>o.callback(),iframes:{CROSS_ORIGIN_IFRAMES_FILTER:1,getContext:()=>({open:(o,cb)=>cb({restyle:async()=>{},ping:async f=>f(),send:(t,m,f)=>setTimeout(()=>{try{f([{webStorageSupport:true}])}catch{}},5),register:(n,f)=>{window.__pick=id=>f({authEvent:{type:'signInViaPopup',eventId:id,urlResponse:'http://localhost/?code=x',sessionId:'s',postBody:null,tenantId:null}})}})})}};for(const k in window)if(/^__iframefcb/.test(k))window[k]();'''
 class Server:
-    def __init__(s): s.pick = 'userA'; s.docs = {}; s.paths = []; s.ver = 0; s.reads = s.writes = 0; s.fail = None; s.bad = []
+    def __init__(s): s.pick = 'userA'; s.docs = {}; s.paths = []; s.ver = 0; s.reads = s.writes = 0; s.deny = None; s.bad = []
     def seed(s, uid, coll, id, fields): s.docs[f'users/{uid}/{coll}/{id}'] = ({k: {'stringValue': v} for k, v in fields.items()}, s.now())
     def now(s): s.ver += 1; return f'2026-01-01T00:00:00.{s.ver:06d}Z'
     def field(s, path, k): d = s.docs.get(path); return d and json.loads(d[0][k]['stringValue'])
@@ -39,6 +39,7 @@ class Server:
                 p = n.split('/documents/')[1]; s.paths.append(p)
                 if not p.startswith(f'users/{sub}/'): s.bad.append((sub, p))   # 安全規則：只能碰自己的
                 return p
+            if s.deny: s.paths.append('denied'); return route.fulfill(status=s.deny[0], headers=CORS, body=json.dumps({'error': {'code': s.deny[0], 'status': s.deny[1], 'message': 'denied'}}))   # 額度用完、權限被拒
             if u.split('?')[0].endswith(':batchGet'):
                 out = []
                 for n in body['documents']:

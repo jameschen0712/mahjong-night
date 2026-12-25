@@ -226,7 +226,7 @@ class Table {
   calcWaits() {
     const s = this.m.s; if (s.phase === 'end' || s.phase === 'deal') { this.waits = null; return; }
     const v = seatView(s, 0), was = !!this.waits?.length;
-    if (v.hand.length % 3 === 1) { this.waits = this.set.hints ? waitInfo(v) : null; if (this.waits?.length && !was) { audio.sfx('tenpai'); if (!this.flash) { { const r = this.v.$('.strip').getBoundingClientRect(), w = this.v.tb.getBoundingClientRect(); fx.callout({ left: w.left + w.width / 2 - 20, top: r.top - 36, width: 40, height: 40 }, '聽'); } navigator.vibrate?.([12, 40, 18]); } } if (!this.waits?.length) this.autoDrop = false; }
+    if (v.hand.length % 3 === 1) { this.waits = this.set.hints ? waitInfo(v) : null; if (this.waits?.length && !was) { audio.sfx('tenpai'); if (!this.flash) { this.tingAt = Date.now(); { const r = this.v.$('.strip').getBoundingClientRect(), w = this.v.tb.getBoundingClientRect(); fx.callout({ left: w.left + w.width / 2 - 20, top: r.top - 36, width: 40, height: 40 }, '聽'); } navigator.vibrate?.([12, 40, 18]); } } if (!this.waits?.length) this.autoDrop = false; }
     this.msg();
   }
   acts(l) {
@@ -262,7 +262,8 @@ class Table {
   judged(j, ms) {
     if (this.dead) return; const r = this.retry ? { combo: 0 } : progress?.onDecision?.(j, ms) || { combo: 0 }; this.v.combo(r.combo); save();
     if (!this.set.coach || this.flash || this.m.s.phase === 'end') return;
-    if (j.grade === 'good') { if (!j.trivial && r.combo >= 5 && r.combo % 5 === 0) { fx.combo(r.combo, this.v.$('.strip .me')); audio.sfx('combo', { pitch: Math.min(8, r.combo / 5) }); } else if (!j.trivial) audio.sfx('good', { gain: .45 }); }
+    if (j.grade === 'good') { if (!j.trivial && r.combo >= 5 && r.combo % 5 === 0 && Date.now() - (this.tingAt || 0) > 1200) {   // 剛好同時聽牌：讓「聽」先，兩個大字不疊
+        fx.combo(r.combo, this.v.$('.strip .me')); audio.sfx('combo', { pitch: Math.min(8, r.combo / 5) }); } else if (!j.trivial) audio.sfx('good', { gain: .45 }); }
     else if (j.grade !== 'ok') { const b = actionText(j.best, null), f = this.fb = { ...j, short: plain(j.title) || (b ? `${b}會更好` : '還有更好的選擇') }; if (j.grade === 'bad') audio.sfx('bad', { gain: .5 }); this.msg(); this.later(5000, () => { if (this.fb === f) { this.fb = null; this.msg(); } }); }
   }
 

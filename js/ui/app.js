@@ -8,17 +8,22 @@ const SCREENS = {
   log: () => import('./log.js'), replay: () => import('./replay.js'), report: () => import('./report.js'),
   settings: () => import('./settings.js'), rules: () => import('./rules.js'), tutorial: () => import('./tutorial.js'), wardrobe: () => import('./wardrobe.js'),
 };
-let cur = null, token = 0, stack = [];
+let cur = null, token = 0, stack = [], failed = 0, tried = 0;
 export const current = () => cur?.name;
 /** 切換畫面。opts.replace：不留在返回堆疊 */
 export async function go(name, params = {}, opts = {}) {
-  if (cur && (name === 'title' || name === 'career') && swapNew(name)) return;
   const my = ++token;
-  let mod; try { mod = await SCREENS[name](); } catch (e) { report(e); toast('這一頁載入失敗，請再試一次'); return; }
+  if (cur && newer && (name === 'title' || name === 'career') && (await swapNew(name) || my !== token)) return;
+  let mod; try { mod = await SCREENS[name](); failed = 0; } catch (e) {   // 沒網路，或這版的檔案已經從網站上清掉了（分頁開了很久沒關）
+    report(e); if (my !== token) return; toast('這一頁載入失敗，請再試一次'); await lookNew(true);
+    if (my === token && (newer || ++failed > 1 && cur)) await swapNew(name, true);   // 有些瀏覽器會記住失敗的檔案，再按也沒用，只能重新整理
+    return;
+  }
   if (my !== token) return;
   try { cur?.view?.unmount?.(); } catch (e) { report(e); }
   closeSheets();
   if (cur && !opts.replace && !opts.back) stack.push({ name: cur.name, params: cur.params });
+  if (opts.replace) while (stack.at(-1)?.name === name) stack.pop();   // 打完一場回到地圖：地圖不重複疊，按一次返回就回得去
   if (name === 'title') stack = [];
   const root = document.createElement('main'); root.className = 'screen screen-' + name; root.id = 'screen';
   if (cur) { root.style.pointerEvents = 'none'; setTimeout(() => { root.style.pointerEvents = ''; }, 250); }   // 連點換頁時，多出來的那一下不要按到新頁的按鈕
@@ -35,19 +40,23 @@ let newer = '', looked = Date.now();
 export const holdNew = f => holds.add(f);
 export const build = () => ({ now: BUILD, newer });
 export async function lookNew(force = false) {
-  if (BUILD === 'dev' || newer || document.hidden || (!force && Date.now() - looked < 180000)) return;
+  if (BUILD === 'dev' || newer || document.hidden || (!force && Math.abs(Date.now() - looked) < 180000)) return;
   looked = Date.now();
   try {
     const t = await (await fetch(`./?t=${Date.now()}`, { cache: 'no-store' })).text(), v = t.match(/<meta name="build" content="(\w+)">/)?.[1];
     if (!v || v === 'dev' || v === BUILD) return;
     let was = ''; try { was = sessionStorage.getItem('mj-new'); } catch { /* 無痕模式 */ }
-    const [wv, wt] = (was || '').split('|'); if (wv === v && Date.now() - wt < 900000) return;   // 剛換過還是舊的（快取還沒過期）：15 分鐘後再試，免得一直重整
+    const [wv, wt] = (was || '').split('|'); if (wv === v && Math.abs(Date.now() - wt) < 900000) return;   // 剛換過還是舊的（快取還沒過期）：15 分鐘後再試，免得一直重整
     newer = v; if (cur?.name === 'title' && !document.querySelector('#sheets .sheet-wrap')) swapNew('title');
   } catch { /* 沒網路就下次再看 */ }
 }
-function swapNew(name) {
-  if (!newer || [...holds].some(f => { try { return f(); } catch { return false; } })) return false;
-  try { sessionStorage.setItem('mj-new', `${newer}|${Date.now()}`); sessionStorage.removeItem('mj-table'); } catch { return false; }
+/** 重新整理換成新版。先確定連得上才動手：玩到一半斷網的人不會卡在瀏覽器的錯誤頁 */
+async function swapNew(name, broken) {
+  const wait = () => [...holds].some(f => { try { return f(); } catch { return false; } });
+  if (!newer && !broken || navigator.onLine === false || wait() || (!broken && Math.abs(Date.now() - tried) < 60000)) return false;
+  const my = token, open = document.querySelectorAll('#sheets .sheet-wrap').length; tried = Date.now(); try { if (!(await fetch(`./?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout?.(2500) })).ok) return false; } catch { return false; }
+  if (my !== token || wait() || document.querySelectorAll('#sheets .sheet-wrap').length > open) return false;   // 等的時候玩家又按了別的
+  try { sessionStorage.setItem('mj-new', `${newer || BUILD}|${Date.now()}`); sessionStorage.removeItem('mj-table'); } catch { return false; }
   try { cur?.view?.unmount?.(); } catch (e) { report(e); }
   save(); newer = ''; location.replace(location.pathname + location.search + (name === 'career' ? '#career' : '#title')); location.reload(); return true;
 }

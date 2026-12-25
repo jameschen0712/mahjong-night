@@ -20,6 +20,8 @@ const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x), copy = x =
 const sorted = x => Array.isArray(x) ? x.map(sorted) : isObj(x) ? Object.fromEntries(Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => [k, sorted(x[k])])) : x;
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const DEF = regs(structuredClone(DEFAULTS)), defOf = k => k.startsWith('drill.') ? [1, 0] : k.startsWith('owed.') ? false : DEF[k];
+// 超出遊戲用得到的範圍＝資料壞了
+const RANGE = (k, v) => k === 'stake' ? v.every(n => n > 0 && n <= 1e5) : k === 'title' ? v >= 0 && v < 1e3 : k.startsWith('drill.') ? v[0] >= 1 && v[0] <= 5 : true;
 export const blank = () => ({ v: 1, xp: 0, stats: {}, career: {}, achievements: {}, seen: {}, drills: {}, flags: {}, regs: {}, at: {} });
 
 /** 存檔裡要跟著帳號走的部分 */
@@ -35,13 +37,13 @@ export function portable(d) {
 }
 /** 任何來源 → 型別一定正確（不認得的欄位照留：可能是新版寫的，舊版不可以弄丟） */
 export function tidy(x) {
-  const b = blank(), p = { ...b, ...(isObj(x) ? copy(x) : {}) };
+  const b = blank(), p = { ...b, ...(isObj(x) ? JSON.parse(JSON.stringify(x), (k, v) => k.split('.').pop() in {} ? undefined : v) : {}) };
   for (const k in b) if (isObj(b[k]) && !isObj(p[k])) p[k] = {};
   p.xp = Math.max(0, num(p.xp) || 0);
-  for (const g of ['stats', 'achievements', 'at']) for (const k in p[g]) if (num(p[g][k]) === undefined) delete p[g][k];
+  for (const g of ['stats', 'achievements', 'at']) for (const k in p[g]) if (num(p[g][k]) === undefined || p[g][k] < 0) delete p[g][k];
   for (const g of ['career', 'drills']) for (const k in p[g]) if (!isObj(p[g][k])) delete p[g][k];
   for (const k in p.seen) p.seen[k] = Array.isArray(p.seen[k]) ? [...new Set(p.seen[k].filter(v => typeof v === 'string'))] : [];
-  for (const k in p.regs) { const d = defOf(k), v = p.regs[k]; if (d !== undefined && (typeof v !== typeof d || Array.isArray(d) && !(Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)))) delete p.regs[k]; }
+  for (const k in p.regs) { const d = defOf(k), v = p.regs[k]; if (d !== undefined && (typeof v !== typeof d || Array.isArray(d) && !(Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) || !RANGE(k, v))) delete p.regs[k]; }
   if (p.regs.name) p.regs.name = p.regs.name.slice(0, 8);
   return p;
 }
@@ -53,7 +55,7 @@ export function tidy(x) {
  */
 export function merge(base, mine, theirs, { peak = false, now = Date.now() } = {}) {
   const B = base || blank(), out = copy(theirs);
-  const add = (b, m, t) => { b = num(b) || 0; m = num(m) || 0; t = num(t) || 0; return peak ? Math.max(m, t) : t + Math.max(0, m - b); };
+  const add = (b, m, t) => { b = num(b) || 0; m = num(m) || 0; t = num(t) || 0; return peak ? Math.max(m, t) : Math.max(t, b) + Math.max(0, m - b); };   // 同一個世代裡雲端只會變多；比上次還少就是雲端壞了，不跟著變少
   const top = (m, t) => num(m) === undefined ? num(t) : num(t) === undefined ? m : Math.max(m, t);
   const keys = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   out.xp = add(B.xp, mine.xp, theirs.xp);

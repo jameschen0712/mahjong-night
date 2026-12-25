@@ -141,7 +141,7 @@ const tip = () => { const a = TIPS[Math.floor(Math.random() * TIPS.length)]; ret
 /** 重打比較：old 為原牌譜 */
 export function retryCompare(over, m, old, { on, better, resumable }) {
   const st = m.retry.step, av = x => { const h = handScore(x); return h == null ? null : Math.round(h); }, b = m.last.judges, A = av(old.judges.filter(j => j.step >= st)), B = av(b);
-  const what = r => { const w = r.result.winners.find(x => x.seat === 0); return w ? (r.result.type === 'tsumo' ? '自摸 ' : '胡牌 ') + w.tai + ' 台' : r.result.type === 'exhaust' ? '流局' : r.result.loser === 0 ? '放槍' : '別人胡'; };
+  const what = r => { const w = r.result.winners.find(x => x.seat === 0); return w ? (r.result.type === 'tsumo' ? '自摸 ' : '胡牌 ') + w.tai + ' 台' : r.result.type === 'exhaust' ? '流局' : r.result.loser === 0 ? '放槍' : r.result.type === 'tsumo' ? '別人自摸' : '別人胡'; };
   over.innerHTML = `<div class="over-in whole"><div class="over-l"><section class="sum"><h2 class="rk" style="font-size:34px">${better ? '這次想得更清楚' : B != null && B === A ? '判斷一樣穩' : '換個打法試過了'}</h2><p class="muted">從同一手開始，只有你的選擇不同，後面的發展也會跟著改變。</p></section></div>
     <div class="over-r"><section class="rw"><div class="cmp2"><span>原本</span><span></span><span>這次</span><b class="num">${A ?? '－'}</b><span>決策分</span><b class="num ${better ? 'up' : ''}">${B ?? '－'}</b><b class="num">${signed(old.delta[0])}</b><span>點數</span><b class="num ${m.last.delta[0] > old.delta[0] ? 'up' : ''}">${signed(m.last.delta[0])}</b><strong>${what(old)}</strong><span>結果</span><strong>${what(m.last)}</strong></div></section>
     ${worst(b).length ? `<section class="rw"><div class="hd2">這次還能更好的地方</div>${worst(b).map(j => missRow(j, '<span></span>', m.last)).join('')}</section>` : ''}<p class="muted center">重打不計經驗與戰績。</p></div></div>

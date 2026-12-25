@@ -27,6 +27,12 @@
 <div id="sheets"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>這個遊戲需要開啟 JavaScript。</noscript>
-<script type="module" src="js/main.js"></script>
+<script>
+// 程式沒抓到（網路斷了，或手機拿很久以前的網頁來用、那一版的檔案已經清掉）：自動重新整理一次，還是不行就請玩家按
+function __stuck() { let t = 0; try { t = sessionStorage.getItem('mj-boot'); sessionStorage.setItem('mj-boot', Date.now()); } catch { t = Date.now(); }
+  if (navigator.onLine !== false && Math.abs(Date.now() - t) > 60000) return location.reload();
+  const b = document.getElementById('boot'); if (b) b.innerHTML = '聽牌夜<small>沒有載入成功，進度都還在<br><br><button style="font:700 17px system-ui;padding:12px 28px;border:0;border-radius:12px;background:#f5b83d;color:#1a1420" onclick="location.reload()">再試一次</button></small>'; }
+</script>
+<script type="module" src="js/main.js" onerror="__stuck()"></script>
 </body>
 </html>
