@@ -1,5 +1,6 @@
 // 《聽牌夜》聲音引擎：音效＋配樂，全部即時合成。
-// 用法：第一次觸控時呼叫 unlock()，之後 sfx(name,{pan,gain,pitch})、music(id|null)、tension(0..1)。
+// 用法：sfx(name,{pan,gain,pitch})、music(id|null)、tension(0..1)、setVolumes({music,sfx})。
+// 解鎖、切出去再回來、失敗重試全部在這個檔案處理（見「前景與背景」），別的檔案不要再聽 visibilitychange 來管聲音。
 // 沒有 AudioContext 或任何環節失敗時一律安靜略過，不丟錯。
 import { bake, keyOf, zone, isDrum, PLAY, rng } from './audio-bank.js';
 import { SONGS, compile } from './audio-songs.js';
@@ -8,7 +9,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(+x) ? +x : a)
 const semi = s => 2 ** (s / 12);
 const PENTA = [0, 2, 4, 7, 9];
 const penta = n => 12 * Math.floor(n / 5) + PENTA[((n % 5) + 5) % 5];
-const LOOKAHEAD = 0.4, TICK = 90, MAX_MUSIC = 56, MAX_SFX = 48;
+const LOOKAHEAD = 0.6, TICK = 180, MAX_MUSIC = 56, MAX_SFX = 48;
 export const MUSIC_IDS = Object.keys(SONGS);
 
 /* 音效配方：回傳圖層 [音色, 音高(midi；打擊為半音位移), 音量, 時間, 長度?, 左右?]
@@ -55,14 +56,18 @@ const DUCK = { ron: [0.22, 1.7], tsumo: [0.15, 2.5], boss: [0.3, 1.6], lose: [0.
 const WET = { ron: 0.35, tsumo: 0.4, boss: 0.4, flower: 0.35, star: 0.35, level: 0.35, unlock: 0.4, tenpai: 0.35, exhaust: 0.4, lose: 0.35, coin: 0.15, good: 0.25, combo: 0.25, kong: 0.2, pong: 0.12, chi: 0.1, discard: 0.05 };
 
 export function createAudio({ context = null, seed = 20240, offline = false } = {}) {
-  let ctx = context, G = null, dead = false, unlocked = !!context, timer = null, baking = null;
-  let held = false, resumedAt = -1e9, lastSeen = { t: -1, at: 0 };
-  const vol = { music: 0.75, sfx: 1 }, bank = new Map(), R = rng(seed), lastSfx = {}, voices = { m: new Set(), s: new Set() };
+  let ctx = context, G = null, dead = false, timer = null, baking = null;
+  let paused = false, away = false, stale = '', sleeping = null, probe = 0, tell = null, told = false, carry = null, room = null;
+  let resumedAt = -1e9, builtAt = -1e9, hardAt = -1e9, checkedAt = -1e9, restAt = 0, fails = 0;
+  const vol = { music: 0.75, sfx: 1 }, bank = new Map(), R = rng(seed), voices = { m: new Set(), s: new Set() };
+  let lastSfx = {};
   let song = null, want = null, tens = 0;
   const wall = () => (globalThis.performance ? performance.now() : Date.now());
   const safe = f => (...a) => { try { return f(...a); } catch (e) { if (globalThis.__AUDIO_DEBUG) throw e; } };
   const curve = v => v ** 1.5;
-  const live = () => !!G && (offline || ctx.state === 'running');
+  const hidden = () => !!globalThis.document?.hidden, silent = () => vol.music <= 0 && vol.sfx <= 0;
+  const awake = () => offline || (!paused && !hidden() && !silent());   // 該不該有聲音；不該的時候 AudioContext 與計時器都停
+  const live = () => !!G && (offline || (ctx.state === 'running' && !stale));
 
   /* ---------- 訊號鏈：音樂／音效 → 壓縮 → 軟削波（保證 < -1 dBFS）→ 輸出 ---------- */
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -77,18 +82,19 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
       const post = gain(0.8, shaper), comp = ctx.createDynamicsCompressor(); // 抵銷壓縮器內建補償增益
       comp.threshold.value = -4; comp.knee.value = 3; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.14; comp.connect(post);
       const master = gain(1, comp), duck = gain(1, master), mus = gain(curve(vol.music), duck), sfxG = gain(curve(vol.sfx), master);
-      const reverb = to => { // 1.4 秒小房間
+      const reverb = to => { // 1.4 秒小房間（重建時沿用算好的殘響）
+        const v = ctx.createConvolver(); if (room?.sampleRate === ctx.sampleRate) { v.buffer = room; v.connect(to); return v; }
         const n = ctx.sampleRate * 1.4 | 0, b = ctx.createBuffer(2, n, ctx.sampleRate), r = rng(77);
         for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; y += (0.55 * Math.exp(-t * 2.2) + 0.06) * ((r() * 2 - 1) - y); d[i] = t < 0.012 ? 0 : y * Math.exp(-4.6 * t); } }
-        const v = ctx.createConvolver(); v.buffer = b; v.connect(to); return v;
+        v.buffer = room = b; v.connect(to); return v;
       };
       // 配樂與音效各走自己的殘響回送，但共用同一個迴旋器以省 CPU
       const ret = gain(0.9, master), wet = reverb(ret);
       G = { master, duck, mus, sfxG, wetS: gain(1, wet), wetM: gain(1, wet) };
       G.wetS.gain.value = curve(vol.sfx); G.wetM.gain.value = curve(vol.music);
-      if (!offline) { ctx.onstatechange = safe(() => { if (ctx.state === 'running') kick(); }); }
+      if (!offline) { const c = ctx; c.onstatechange = safe(() => { if (c === ctx) changed(); }); }
       return true;
-    } catch { dead = true; G = null; return false; }
+    } catch { if (offline) dead = true; else try { ctx?.close()?.catch?.(() => {}); } catch { /* 沒開成 */ } G = ctx = null; return false; }
   }
 
   /* ---------- 取樣庫：需要時才算，換歌時清掉不用的 ---------- */
@@ -102,7 +108,7 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
     const q = keys.filter(k => !bank.has(k));
     if (offline) { q.forEach(sample); return done(); }
     const job = baking = {};
-    const run = safe(() => { if (baking !== job) return; const t0 = wall(); while (q.length && wall() - t0 < 5) sample(q.pop()); if (q.length) setTimeout(run, 8); else { baking = null; done(); } });
+    const run = job.run = safe(() => { if (baking !== job) return; if (job.idle = !awake()) return; const t0 = wall(); while (q.length && wall() - t0 < 5) sample(q.pop()); if (q.length) setTimeout(run, 8); else { baking = null; done(); } });
     run();
   }
   const SFX_KEYS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'd0', 'd1', 'd2', 'd3', 'd4', 'h0', 'h1', 'rub0', 'rub1', 'rub2', 'ui', 'tick', 'swish', 'dice', 'wash', 'hb', 'taiko', 'gong', 'xluo', 'bo', 'rise', 'tom', 'fish', 'crash'];
@@ -113,7 +119,7 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
     if (set.size >= cap) { const old = set.values().next().value; old.kill(t); }
     const dr = isDrum(inst), s = sample(keyOf(inst, m)), P = PLAY[inst] || {}, src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = s.ab; src.playbackRate.value = semi((dr ? m : m - zone(m)) + cents / 100);
-    const full = s.ab.duration / src.playbackRate.value; let end = t + full;
+    const c = ctx, full = s.ab.duration / src.playbackRate.value; let end = t + full;
     if (s.le) {
       src.loop = true; src.loopStart = s.ls; src.loopEnd = s.le;
       const a = Math.min(P.a, dur * 0.4);
@@ -123,7 +129,7 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
       if (!dr && !P.ring && dur + P.r < full) { g.gain.setValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + P.r); end = t + dur + P.r; }
     }
     src.connect(g); g.connect(out); src.start(t); src.stop(end + 0.01);
-    const h = { end, kill(at) { set.delete(h); try { const x = Math.max(at, ctx.currentTime); g.gain.cancelScheduledValues(x); g.gain.setTargetAtTime(0, x, 0.008); src.stop(x + 0.05); } catch { /* 已結束 */ } } };
+    const h = { end, kill(at) { set.delete(h); try { const x = Math.max(at, c.currentTime); g.gain.cancelScheduledValues(x); g.gain.setTargetAtTime(0, x, 0.008); src.stop(x + 0.05); } catch { /* 已結束 */ } } };
     set.add(h);
     src.onended = () => { set.delete(h); try { src.disconnect(); g.disconnect(); } catch { /* 已斷開 */ } };
     return end;
@@ -138,8 +144,8 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
     return S;
   }
   function sfx(name, o = {}) {
-    const f = SFX[name]; if (!f || vol.sfx <= 0 || !unlocked || !init()) return;
-    if (!live() && !(unlocked && wall() - resumedAt < 400)) return; // 未啟動時丟棄，不要累積到之後一起爆出來
+    const f = SFX[name]; if (!f || vol.sfx <= 0 || !awake() || !(offline ? init() : G)) return;
+    if (!live() && (stale || wall() - resumedAt > 400)) return; // 未啟動時丟棄，不要累積到之後一起爆出來
     const now = o.at ?? ctx.currentTime + 0.004;
     if (now - (lastSfx[name] ?? -1) < 0.022) return; lastSfx[name] = now;
     const k = keyShift(), p = clamp(o.pitch ?? 0, -24, 24), sh = name === 'combo' ? 0 : p;
@@ -192,80 +198,131 @@ export function createAudio({ context = null, seed = 20240, offline = false } = 
     if (tens > 0.35) put('tick', 3, 0.05 * tens * (x % 4 ? 0.55 : 1), 0);
     if (tens > 0.6) put('stac', lo + 36 + (Math.floor(step / spb) % 2 ? 7 : 0), 0.075 * tens * (x % 2 ? 0.7 : 1), 0);
   }
-  const loop = safe(() => { if (!live() || held || vol.music <= 0) return; pump(ctx.currentTime + LOOKAHEAD); });
+  const loop = safe(() => { if (!live() || !awake() || vol.music <= 0) return; pump(ctx.currentTime + LOOKAHEAD); });
   function kick() {
     if (offline) return;
-    const need = song && song.started && !held && vol.music > 0;
+    const need = song && song.started && live() && awake() && vol.music > 0;
     if (need && !timer) timer = setInterval(loop, TICK);
     if (!need && timer) { clearInterval(timer); timer = null; }
     if (need) loop();
   }
   function dropSong(S, fade) {
-    const t = ctx.currentTime;
+    const c = ctx, t = c.currentTime;
     for (const b of [S.bus, S.wetBus]) { b.gain.cancelScheduledValues(t); b.gain.setTargetAtTime(0, t, fade / 4); }
     const vs = [...voices.m]; voices.m.clear();
-    setTimeout(() => { for (const v of vs) v.kill(ctx.currentTime); setTimeout(() => { try { for (const n of [S.bus, S.wetBus, ...S.extra]) n.disconnect(); } catch { /* 無妨 */ } }, 200); }, fade * 1000);
+    setTimeout(() => { for (const v of vs) v.kill(c.currentTime); setTimeout(() => { try { for (const n of [S.bus, S.wetBus, ...S.extra]) n.disconnect(); } catch { /* 無妨 */ } }, 200); }, fade * 1000);
   }
   function startWanted() {
     if (!G || !(live() || offline)) return;
     if (song && song.id === want) return;
     if (song) { dropSong(song, 0.9); song = null; }
     baking = null; const id = want; if (!id || vol.music <= 0) return kick();
-    const S = song = makeSong(id), keep = new Set([...S.c.keys, ...sfxKeys()]);
+    const S = song = makeSong(id); if (carry?.id === id) S.step = carry.step; carry = null;   // 重建後從原本那一小節接著放
+    const keep = new Set([...S.c.keys, ...sfxKeys()]);
     for (const k of [...bank.keys()]) if (!keep.has(k)) bank.delete(k);
     prepare(S.c.keys, () => { if (song !== S) return; S.started = true; S.beatT = offline ? 0.05 : ctx.currentTime + 0.12; if (offline) return; kick(); warm(); });
   }
   function warm() { if (!offline && live() && !(song && !song.started)) prepare([...sfxKeys()], () => {}); }
 
   /* ---------- 對外介面 ---------- */
-  function resumeCtx() {
-    if (offline || held || !G) return;
-    if (ctx.state !== 'running') { resumedAt = wall(); const p = ctx.resume(); if (p && p.then) p.then(safe(() => { startWanted(); kick(); warm(); }), () => {}); }
-    else { startWanted(); kick(); warm(); }
+  // ───── 前景與背景（整個遊戲只有這裡管聲音的停與開） ─────
+  // 1. iPhone 回前景常常「狀態是 running、其實沒聲音」，叫醒沒用，要關掉整個重建。
+  // 2. 建立與重建只能在 touchend／click 裡做；pointerdown 不算解鎖手勢，在那裡建的會是靜音的。
+  // 3. suspend 是非同步的，切走又馬上回來時可能比 resume 晚生效，要等它做完。
+  // 4. 新的 AudioContext 時鐘從 0 開始，跟舊時鐘有關的紀錄全部跟著清掉。
+  const IOS = !offline && typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !!globalThis.document && 'ontouchend' in document;
+  // stale：'back' 切出去過（iPhone，一定要重建）、'dead' 時鐘不走或被關掉。提示在確定有聲音之後才收
+  const note = () => { const on = !!stale && !silent() && fails < 3; if (on !== told) { told = on; try { tell?.(on); } catch { /* 畫面的事不影響聲音 */ } } };
+  const mark = why => { stale = why; kick(); note(); };
+  const begin = safe(() => { if (!awake()) return rest(); if (stale) return; startWanted(); kick(); if (baking?.idle) baking.run(); else if (!baking) warm(); });
+  function blip() { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } // iOS 需要手勢內真的播過一次
+  function rest() {
+    if (timer) { clearInterval(timer); timer = null; } clearTimeout(probe); probe = 0;
+    if (!ctx || offline || ctx.state === 'closed') return;
+    // 就算現在不是 running 也要送：前一個 resume 可能還在路上
+    const p = Promise.race([Promise.resolve(ctx.suspend()).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); sleeping = p; p.then(() => { if (sleeping === p) sleeping = null; });
   }
-  function unlock() {
-    if (dead) return;
-    const first = !unlocked; unlocked = true;
-    if (first && !offline) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* 僅 iOS 17+ */ } }
-    if (!init()) return;
-    if (first) { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); } // iOS 需要手勢內真的播過一次
-    resumeCtx();
+  function wake() {
+    if (!ctx || offline || !awake() || stale) return;
+    const c = ctx, up = safe(() => { if (c !== ctx || !awake() || stale || c.state === 'closed') return; if (c.state === 'running') return begin(); resumedAt = wall(); c.resume()?.then?.(() => { if (c === ctx) begin(); }, () => {}); });
+    if (sleeping) sleeping.then(up); else up();   // 手勢裡要當場呼叫，不能繞一圈
   }
-  // 每次手勢都檢查：iOS 來電、切 App 後可能停在 interrupted，或回報 running 但時間不走
+  function failed() { fails++; stale = 'dead'; if (fails >= 3) restAt = wall() + Math.min(120000, 8000 * 2 ** (fails - 3)); kick(); note(); } // 永遠起不來的環境：越隔越久才再試
+  // 看時鐘有沒有真的在走；沒有就標記，下一次點擊重建
+  function check() {
+    const c = ctx, t = c.currentTime; clearTimeout(probe); checkedAt = wall();
+    probe = setTimeout(safe(() => {
+      probe = 0; if (c !== ctx || !awake() || stale === 'back') return;
+      if (c.state !== 'running' || c.currentTime === t) return failed();
+      fails = restAt = 0; stale = ''; note(); begin();
+    }), 900);
+  }
+  function changed() {
+    const st = ctx.state;
+    if (st === 'running') { if (!awake()) rest(); else if (stale === 'dead') check(); else begin(); }
+    else if (st === 'interrupted') { if (IOS) { if (hidden()) away = true; else mark('back'); } }   // 來電、Siri 視同切出去過
+    else if (st === 'closed') mark('dead');
+    else if (awake() && !stale) check();
+  }
+  function rebuild() {
+    const old = ctx; if (song) carry = { id: song.id, step: song.step - song.step % (song.c.beats * 4) };
+    if (timer) { clearInterval(timer); timer = null; }
+    ctx = G = song = baking = sleeping = null; stale = ''; voices.m.clear(); voices.s.clear(); lastSfx = {};
+    if (old) { old.onstatechange = null; try { if (old.state !== 'closed') old.close()?.catch?.(() => {}); } catch { /* 已經關了 */ } }
+    if (!init()) { if (!dead) failed(); return; }
+    builtAt = wall(); blip(); wake(); check();
+  }
+  // 只接 touchend／click／keydown（非 iPhone 再加 mousedown）
   function gesture() {
-    if (dead) return;
-    if (!unlocked) return unlock();
-    if (held || !G) return;
-    if (ctx.state !== 'running') return resumeCtx();
-    const n = wall();
-    if (lastSeen.t === ctx.currentTime && n - lastSeen.at > 700) { resumedAt = n; ctx.suspend().then(() => ctx.resume()).then(safe(kick), () => {}); }
-    if (lastSeen.t !== ctx.currentTime) lastSeen = { t: ctx.currentTime, at: n };
+    if (dead) return; hardAt = wall();
+    if (!awake()) return;
+    if (!ctx || stale || ctx.state === 'closed') { if (wall() >= restAt) rebuild(); return; }
+    if (ctx.state === 'running') { if (!probe && wall() - checkedAt > 5000) check(); return; }
+    if (IOS && ctx.state === 'interrupted') return rebuild();
+    blip(); wake(); if (!probe && wall() - builtAt > 600) check();   // 同一下的 touchend 與 click 不重複計算
   }
-  function suspend() { held = true; if (timer) { clearInterval(timer); timer = null; } if (G && !offline && ctx.state === 'running') { const p = ctx.suspend(); p && p.catch && p.catch(() => {}); } }
-  function resume() { held = false; if (unlocked) resumeCtx(); }
+  function unlock(e) {
+    if (offline) { init(); return; }
+    if (e?.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+    try { if (!ctx && navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* 僅 iOS 17+ */ }
+    gesture();
+  }
+  function back() {
+    if (!ctx || hidden()) return;
+    if (away) { away = false; fails = restAt = 0; if (IOS) mark('back'); }
+    if (!stale && awake()) { wake(); check(); }
+  }
+  function suspend() { paused = true; rest(); }
+  function resume() { paused = false; wake(); }
   function music(id) { want = id && SONGS[id] ? id : null; if (G) startWanted(); }
   function setVolumes(v = {}) {
     for (const k of ['music', 'sfx']) if (v[k] !== undefined && v[k] !== null) vol[k] = clamp(v[k], 0, 1);
     if (!G) return; const t = ctx.currentTime;
     for (const [n, k] of [[G.mus, 'music'], [G.wetM, 'music'], [G.sfxG, 'sfx'], [G.wetS, 'sfx']]) n.gain.setTargetAtTime(curve(vol[k]), t, 0.03);
-    if (vol.music > 0 && !song) startWanted(); kick();
+    if (offline) { if (vol.music > 0 && !song) startWanted(); }
   }
-  const api = { unlock, sfx, music, tension: x => { tens = clamp(x, 0, 1); }, setVolumes, suspend, resume };
+  // 全部靜音就讓引擎睡著；重新打開時若需要重建，只有正在點擊的當下可以做，否則顯示提示等下一次點擊
+  function volumes(v) {
+    setVolumes(v); if (offline) return;
+    if (silent()) rest(); else if (ctx && !stale) wake(); else if (wall() - hardAt < 100 && wall() >= restAt) rebuild();
+    note();
+  }
+  const api = { unlock, sfx, music, tension: x => { tens = clamp(x, 0, 1); }, setVolumes: volumes, suspend, resume, onNeedTap: f => { tell = f; if (told) f(true); } };
   for (const k in api) api[k] = safe(api[k]);
   if (!offline && globalThis.document?.addEventListener) {
-    const g = safe(gesture); for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown']) document.addEventListener(e, g, { capture: true, passive: true });
-    let auto = false;
-    const hide = safe(() => { if (!held) { auto = true; suspend(); } }), show = safe(() => { if (auto) { auto = false; resume(); } });
+    for (const e of ['touchend', 'click', 'keydown', ...(IOS ? [] : ['mousedown'])]) document.addEventListener(e, api.unlock, { capture: true, passive: true });
+    const hide = safe(() => { if (ctx) { away = true; rest(); } }), show = safe(back);
     document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
     globalThis.addEventListener?.('pagehide', hide); globalThis.addEventListener?.('pageshow', show);
   }
   // 測試與離線渲染用
   api._pump = until => pump(until);
-  api._stats = () => ({ state: ctx && ctx.state, music: voices.m.size, sfx: voices.s.size, bank: bank.size, mb: +([...bank.values()].reduce((n, b) => n + b.ab.length * 4, 0) / 1048576).toFixed(1), song: song && song.id, step: song && song.step, timer: !!timer, dead });
+  api._ctx = () => ctx;
+  api._stats = () => ({ stale, tip: told, fails, t: ctx && ctx.currentTime, ios: IOS, baking: !!baking, state: ctx && ctx.state, music: voices.m.size, sfx: voices.s.size, bank: bank.size, mb: +([...bank.values()].reduce((n, b) => n + b.ab.length * 4, 0) / 1048576).toFixed(1), song: song && song.id, step: song && song.step, timer: !!timer, dead });
   return api;
 }
 // 各曲響度校正（由 tools/audio_check.py 量測後填入）
 const TRIM = { title: 0.75, yard: 0.91, market: 1.08, temple: 1.15, train: 0.98, tower: 0.84, boss: 0.94, drill: 1.05 };
 
 const main = createAudio();
-export const { unlock, sfx, music, tension, setVolumes, suspend, resume, _stats } = main;
+export const { unlock, sfx, music, tension, setVolumes, suspend, resume, onNeedTap, _stats, _ctx } = main;

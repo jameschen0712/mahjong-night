@@ -19,7 +19,7 @@ export function mount(root, { kind, leaks } = {}) {
   const $ = s => root.querySelector(s), main = $('.dr-main'), foot = $('.dr-foot');
   const timerBtn = () => { const b = $('[data-timer]'); b.textContent = timed() ? '計時 開' : '計時 關'; b.setAttribute('aria-pressed', timed()); $('.dr-time').classList.toggle('off', !timed()); };
   // 出題：背景執行緒優先，不能用就在主執行緒出
-  let W = null, seq = 0; const waiting = new Map();
+  let W = null, seq = 0, hid = 0; const waiting = new Map();
   const plain = (leaks || []).map(l => (typeof l === 'string' ? l : l?.id)).filter(Boolean);
   try {
     W = new Worker(new URL('./drill-worker.js', import.meta.url), { type: 'module' });
@@ -48,7 +48,10 @@ export function mount(root, { kind, leaks } = {}) {
     const ts = q.options.map(tileOf).filter(t => t != null);
     q.byHand = (q.kind === 'discard' || q.kind === 'defense') && !q.multi && ts.length === q.options.length && ts.every(t => q.hand.some(id => (q.optKind ? kindOf(id) === t : id === t)));
     paint(); root.scrollTop = 0; t0 = Date.now();
-    if (timed()) { const sec = (q.seconds || 30) * (q.level <= 2 ? 2 : 1), bar = $('.dr-time i'); $('.dr-time').classList.remove('hurry'); bar.style.transform = 'scaleX(1)'; tick = setInterval(() => { const l = 1 - (Date.now() - t0) / sec / 1000; if (document.hidden) { t0 += 250; return; } bar.style.transform = `scaleX(${Math.max(0, l)})`; if (l < .25) $('.dr-time').classList.add('hurry'); if (l <= 0) { audio.sfx('timeup'); answer(null); } }, 250); }
+    if (timed()) { $('.dr-time').classList.remove('hurry'); $('.dr-time i').style.transform = 'scaleX(1)'; if (document.hidden) hid = t0; else clock(); }
+  }
+  function clock() {
+    clearInterval(tick); const sec = (q.seconds || 30) * (q.level <= 2 ? 2 : 1), bar = $('.dr-time i'); tick = setInterval(() => { const l = 1 - (Date.now() - t0) / sec / 1000; bar.style.transform = `scaleX(${Math.max(0, l)})`; if (l < .25) $('.dr-time').classList.add('hurry'); if (l <= 0) { audio.sfx('timeup'); answer(null); } }, 250);
   }
   function info() {
     const def = q.kind === 'defense', i = def ? { left: q.info?.left } : q.info || {}, list = [i.roundWind != null && `${WINDS[i.roundWind]}風圈`, i.seatWind != null && `你是${WINDS[i.seatWind]}風`, i.isDealer && '你當莊', i.streak ? `連莊 ${i.streak} 次` : '', i.tsumo === true ? '自摸' : i.tsumo === false ? '別人放槍' : '', i.left != null && `剩 ${i.left} 張`, ...(i.tags || [])].filter(Boolean);
@@ -103,8 +106,11 @@ export function mount(root, { kind, leaks } = {}) {
     '[data-o]': b => { const o = q.options.find(x => String(x.id) === b.dataset.o); if (!o || done) return; if (!q.multi) return answer(o.id); picked.has(o.id) ? picked.delete(o.id) : picked.add(o.id); audio.sfx('sort'); paint(); },
     '.dr-hand [data-id]': b => { const o = q?.byHand && q.options.find(x => sameTile(+b.dataset.id, x)); if (o) answer(o.id); else if (q?.byHand && !done) toast('這張不在選項裡，選亮著的牌'); },
   });
+  // 切到背景時計時停住，回來接著算（背景的計時器會變慢或整個凍結，不能靠它補時間）
+  const vis = () => { if (document.hidden) { hid = Date.now(); clearInterval(tick); tick = 0; } else if (hid) { t0 += Date.now() - hid; hid = 0; if (q && !done && timed()) clock(); } };
+  document.addEventListener('visibilitychange', vis);
   const key = e => { if (e.key === 'Enter' && !e.target.closest?.('button')) root.querySelector('[data-next],[data-ok]:not(:disabled)')?.click(); };
   addEventListener('keydown', key);
   timerBtn(); pick(cur); audio.music('drill');
-  return { unmount: () => { dead = true; clearInterval(tick); W?.terminate(); for (const f of waiting.values()) f(null); waiting.clear(); removeEventListener('keydown', key); } };
+  return { unmount: () => { dead = true; clearInterval(tick); W?.terminate(); for (const f of waiting.values()) f(null); waiting.clear(); removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); } };
 }

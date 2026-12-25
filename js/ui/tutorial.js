@@ -42,7 +42,7 @@ export function mount(root) {
     if (st.groups) return `<div class="tu-groups">${st.groups.map(g => `<span>${row(g, { wrap: 'tight' })}</span>`).join('')}</div>`;
     const all = sortIds(st.hand); if (st.drawn != null) all.push(st.drawn);
     const big = st.showcase && all.length <= 9 ? { per: all.length === 9 ? 3 : 4, w: 64 } : null;   // 認牌的步驟：一門一排，放大看清楚
-    const fit = big ? { w: `min(${big.w}px, calc((100vw - 90px) / ${big.per}), 9.5vh)`, style: `--per:${big.per}` } : handFit(all.length);
+    const fit = big ? { w: `min(${big.w}px, calc((100vw - 90px) / ${big.per}), calc(9.5 * var(--vh)))`, style: `--per:${big.per}` } : handFit(all.length);
     return `${melds}${tiles(all, { ...fit, tag, wrap: 'hand-fit tu-row', cls: (id, n) => `${cls(id)} ${id === st.drawn && n === all.length - 1 ? 'drawn' : ''}`, attr: id => `data-t="${id}" aria-label="${nameOf(kindOf(id))}" ${canTap(st, id) ? '' : 'tabindex="-1"'}` })}`;
   }
   function actHtml(st) {

@@ -152,7 +152,7 @@ export function skip() {
   return Promise.resolve();
 }
 /** true/false 強制開關減少動態；null 跟隨系統。 */
-export function reduced(v) { if (v !== undefined) forced = v; return isReduced(); }
+export function reduced(v) { if (v !== undefined) { forced = v; wake(); } return isReduced(); }
 /** 設定 speech 要避開的元素選擇器。 */
 export function avoid(sel) { avoidSel = sel; }
 /** 指定特效圖層掛在哪個元素（預設 body；開 <dialog> 時可改掛 dialog）。 */
@@ -161,6 +161,46 @@ export function mount(el) { host = el; if (layer) (el || D.body).appendChild(lay
 export function rectOf(el) { return pose(el); }
 
 D.addEventListener('visibilitychange', () => { if (D.hidden) skip(); });
+
+/* ───────── 省電：沒人碰、切到背景、被抽屜或結算蓋住、低電量時，裝飾動畫停掉 ───────── */
+
+const REST = 20000;            // 幾毫秒沒碰就讓背景粒子和眨眼休息
+let touched = performance.now(), low = false, lifeT = 0;
+const wakers = new Set();      // 休息中的背景粒子，被叫醒時重新開始
+const resting = () => D.hidden || isReduced() || low || performance.now() - touched > REST;
+const covered = () => !!D.querySelector('#sheets .sheet-wrap, [data-over]:not([hidden])');
+function wake() { [...wakers].forEach((f) => f()); live(); }
+for (const t of ['pointerdown', 'keydown', 'touchend']) addEventListener(t, () => { const was = resting(); touched = performance.now(); if (was) wake(); }, { capture: true, passive: true });
+D.addEventListener('visibilitychange', () => { clearTimeout(lifeT); lifeT = 0; if (!D.hidden) { touched = performance.now(); wake(); } });
+// 電量低於兩成又沒在充電（Android 才查得到；iPhone 的低耗電模式改看每秒張數，見 ambient）
+try { navigator.getBattery?.().then((b) => { const f = () => { low = b.level < 0.2 && !b.charging; if (!low) wake(); }; b.onlevelchange = b.onchargingchange = f; f(); }, () => {}); } catch (e) { /* 不支援 */ }
+// iPhone 低耗電模式會把網頁鎖在每秒 30 張：量到就不播背景粒子（只關這個，出牌動畫不降級）
+let half = false;
+function gauge() {
+  const a = []; let p = 0, n = 0;
+  const f = (now) => { if (D.hidden) return; if (p) a.push(now - p); p = now; if (++n < 14) return void requestAnimationFrame(f); a.sort((x, y) => x - y); const was = half; half = a[2] > 28; if (was && !half) wake(); };
+  requestAnimationFrame(f);
+}
+/** 測試用：是否正在休息 */
+export const idle = () => resting();
+
+// 眨眼與燈閃：每隔幾秒挑一個動一下，平常一格都不重畫
+const BLINK = [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.08)', offset: 0.5 }, { transform: 'scaleY(1)' }];
+const FLICK = [{ opacity: 1 }, { opacity: 0.35, offset: 0.25 }, { opacity: 1, offset: 0.5 }, { opacity: 0.6, offset: 0.7 }, { opacity: 1 }];
+function live() {
+  clearTimeout(lifeT); lifeT = 0;
+  if (resting()) return;
+  lifeT = setTimeout(() => {
+    try {
+      const cover = covered(), seen = (e) => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && !e.closest('.shade, .cr-pic, .st-act:not(.talk)') && (!cover || !e.closest('.tb > .sp')); };
+      const eyes = [...D.querySelectorAll('svg .eyes')].filter(seen), lamps = [...D.querySelectorAll('.bg svg .neon, .bg svg .lamp, .tt-logo .neon')];
+      if (eyes.length) pick(eyes).animate(BLINK, { duration: 170 });
+      if (lamps.length && Math.random() < 0.6) pick(lamps).animate(FLICK, { duration: 260, easing: 'steps(5)' });
+    } catch (e) { /* 裝飾而已 */ }
+    live();
+  }, 1600 + Math.random() * 2600);
+}
+live();
 
 /* ───────── 圖層與定位 ───────── */
 
@@ -1059,11 +1099,11 @@ export function ambient(venueId, canvas) {
   const spec = AMB[venueId], g = canvas.getContext('2d');
   if (!spec || !g) { if (g) g.clearRect(0, 0, canvas.width, canvas.height); return Promise.resolve(); }
   canvas.style.pointerEvents = 'none';
-  let id = 0, dead = false, w = 0, h = 0, dpr = 1, ps = [], t = 0, prev = 0, lost = 0;
+  let id = 0, tm = 0, dead = false, w = 0, h = 0, dpr = 1, ps = [], t = 0, prev = 0, lost = 0;
   const fit = () => {
     const nw = canvas.clientWidth || innerWidth, nh = canvas.clientHeight || innerHeight;
     if (nw === w && nh === h) return;
-    w = nw; h = nh; dpr = Math.min(1.5, devicePixelRatio || 1); // 柔焦粒子不需要全解析度
+    w = nw; h = nh; dpr = venueId === 'title' ? 1 : 0.75; // 柔焦粒子不需要全解析度
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     ps = [...Array(spec.n)].map(() => ({ ...spec.make(w, h, 1), mk: spec.make, ph: rnd(6), age: 9 }))
       .concat([...Array(spec.n2 || 0)].map(() => ({ ...spec.make2(w, h, 1), mk: spec.make2, ph: rnd(6), age: 9 })));
@@ -1089,17 +1129,23 @@ export function ambient(venueId, canvas) {
   };
   const loop = (now) => {
     if (dead) return;
-    if (!canvas.isConnected) { if (++lost > 120) { stop(); return; } } else lost = 0;
-    id = requestAnimationFrame(loop);
-    if (now - prev < 31) return; // 約 30fps，把效能留給牌桌
+    if (!canvas.isConnected) { if (++lost > 60) { stop(); return; } } else lost = 0;
+    if (resting() || half) { id = tm = 0; wakers.add(start); return; }   // 停在原地，有人碰再繼續
+    if (covered()) { next(400); return; }
     const dt = Math.min(0.08, (now - prev) / 1000); prev = now;
     if (!lost) { fit(); paint(dt); }
+    next(step);
   };
-  const stop = () => { dead = true; cancelAnimationFrame(id); if (ambients.get(canvas) === me) ambients.delete(canvas); };
+  // 慢慢飄的光點每秒 20 張就夠順；車窗外的燈跑得快，給 30 張。用計時器等下一張，中間不佔用任何影格
+  const step = venueId === 'train' ? 16 : 34;
+  const next = (ms) => { tm = setTimeout(() => { id = requestAnimationFrame(loop); }, ms); };
+  const start = () => { wakers.delete(start); if (!dead && !id && !tm) { if (half) gauge(); prev = performance.now(); next(0); } };
+  const stop = () => { dead = true; wakers.delete(start); clearTimeout(tm); cancelAnimationFrame(id); if (ambients.get(canvas) === me) ambients.delete(canvas); };
   const me = { stop };
   ambients.set(canvas, me);
   fit(); paint(0.016);
-  if (!isReduced()) id = requestAnimationFrame(loop);
+  start();
+  setTimeout(gauge, 3000);
   return Promise.resolve();
 }
 

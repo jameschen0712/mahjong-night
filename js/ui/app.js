@@ -85,11 +85,32 @@ export function superseded() {
   root.querySelector('[data-here]').onclick = () => { try { if (live) sessionStorage.setItem('mj-table', live); } catch { /* 無痕模式 */ } location.reload(); };
   document.getElementById('app').replaceChildren(root);
 }
+/** 聲音要點一下才能恢復時的提示：不擋觸控，並挑一條沒有按鈕、手牌、結果文字的位置；畫面換了就重新找位置 */
+function soundTip(on) {
+  clearInterval(soundTip.t); document.querySelector('.snd-tip')?.remove(); if (!on) return;
+  const t = document.createElement('div'); t.className = 'snd-tip'; t.setAttribute('role', 'status'); t.innerHTML = `${icon('sound')}<span>點一下畫面，恢復聲音</span>`; document.body.append(t);
+  const tap = 'button,a,input,select,label', solid = tap + ',h1,.t,.ht,.av,[data-fx-avoid]', css = getComputedStyle(t), x0 = parseFloat(css.left) || 8, y0 = parseFloat(css.top) || 8;
+  const place = () => {
+    const W = innerWidth, H = innerHeight, { width: w, height: h } = t.getBoundingClientRect(), box = [];
+    for (const e of document.querySelectorAll('#app *, #sheets *')) {   // 按鈕最不能擋，其次是牌與文字
+      const hard = e.matches(solid); if (!hard && ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+      const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H && e.checkVisibility?.() !== false) box.push([r.left, r.top, r.right, r.bottom, e.matches(tap) ? 8 : hard ? 1.5 : 1]);
+    }
+    let at = null, cost = 1e9; const top = document.getElementById('screen')?.querySelector('.top')?.getBoundingClientRect().bottom || 0;
+    for (const x of [(W - w) / 2, x0, W - w - x0]) for (let y = Math.max(y0, top - 14); y < H - h - 8; y += 4) {
+      let c = x === (W - w) / 2 ? 0 : 60; for (const [l, u, r, b, k] of box) c += k * Math.max(0, Math.min(r, x + w) - Math.max(l, x)) * Math.max(0, Math.min(b, y + h) - Math.max(u, y));
+      if (c < cost - 1) { cost = c; at = [x, y]; }
+    }
+    if (cost > 200 && !t.classList.contains('mini')) { t.classList.add('mini'); return place(); }   // 擠滿文字的結算頁：縮小塞進兩列之間
+    if (at) { t.style.left = at[0] + 'px'; t.style.top = at[1] + 'px'; }
+  };
+  try { place(); soundTip.t = setInterval(() => { if (!document.hidden) place(); }, 800); } catch (e) { report(e); }
+}
 export function applyAudio() { const s = data().settings; audio.setVolumes({ music: s.music, sfx: s.sfx }); }
 export function boot() {
   addEventListener('error', e => report(e.error || e.message)); addEventListener('unhandledrejection', e => report(e.reason));
-  addEventListener('pointerdown', () => { audio.unlock(); }, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.suspend(); } else audio.resume(); });
+  audio.onNeedTap(soundTip);   // 解鎖、切出去再回來都在 audio.js 自己處理
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { const w = [...document.querySelectorAll('#sheets .sheet-wrap')].pop(); if (w?._dismiss) w._close(); } });
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.quiet) audio.sfx('tap'); if (e.target.closest('[data-back]')) back(); });
   document.addEventListener('visibilitychange', () => lookNew()); addEventListener('pageshow', () => lookNew()); setInterval(() => lookNew(), 600000);

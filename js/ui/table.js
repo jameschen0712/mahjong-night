@@ -8,7 +8,7 @@ import { data, save, update, putHand, getHand } from '../store.js';
 import { CHAR_BY_ID, VENUE_BY_ID, LINES, LINEUPS } from '../content.js';
 import { tileBack } from '../art/tiles-art.js';
 import * as fx from '../fx.js';
-import * as audio from '../audio.js';
+import * as sound from '../audio.js';
 import { go, back, toast, report, sheet, esc } from './app.js';
 import { View, t, tk, face } from './table-view.js';
 import { model, apply, snapshot } from './table-model.js';
@@ -18,6 +18,9 @@ import { brain } from '../brain.js';
 import { menuSheet, oppSheet, coachSheet, SPEEDS } from './table-sheets.js';
 import { handResult, matchSummary, retryCompare, gradeName } from './result.js';
 
+// 聲音、台詞、報讀都是裝飾：壞了記下來就好，不能讓牌局停住
+const safe = f => (...a) => { try { return f(...a); } catch (e) { report(e); } };
+const audio = { sfx: safe(sound.sfx), music: safe(sound.music), tension: safe(sound.tension) };
 let progress = null;
 const ready = import('../progress.js').then(p => { progress = p; }).catch(() => {});
 const hook = () => window.__mj?.hook || {};
@@ -68,6 +71,7 @@ class Table {
       events: (e, s, by) => this.events(e, s, by), think: seat => this.think(seat), ask: a => this.onAsk(a), answered: a => this.answered(a),
       judged: (j, ms) => this.judged(j, ms), handEnd: r => this.handEnd(r), save: () => this.keep(), error: report,
     }, brain);
+    if (document.hidden) this.hold('bg', true);
     const h = hook();
     this.hook = h.table = {
       state: () => ({ status: m.status, mode: m.mode, handNo: m.handNo, points: m.points, ask: this.ask?.id ?? null, over: !this.v.$('[data-over]').hidden, s: m.s }),
@@ -130,10 +134,10 @@ class Table {
   hear(e) {
     const who = e.seat ? CHAR_BY_ID[this.m.seats[e.seat - 1]]?.name : '你', n = e.id != null ? nameOf(kindOf(e.id)) : '';
     const x = { discard: () => `${who}打出${n}`, chi: () => `${who}吃${n}`, pong: () => `${who}碰${n}`, kong: () => `${who}槓${n}`, ankong: () => `${who}暗槓`, addkong: () => `${who}加槓${n}`, ron: () => `${who}胡了`, tsumo: () => `${who}自摸`, exhaust: () => '流局', draw: () => e.seat ? '' : `你摸到${n}` }[e.e]?.();
-    if (x) this.v.hear(x);
+    if (x) safe(() => this.v.hear(x))();
   }
   async play(e, s, dealing) {
-    this.hear(e);
+    safe(() => this.hear(e))();
     const v = this.v, seat = e.seat, c = v.$('.cmp'), pan = { pan: PAN[seat] || 0 }, inst = this.set.speed >= 4;
     switch (e.e) {
       case 'deal': {
@@ -184,7 +188,8 @@ class Table {
     }
   }
   /** 台詞只看公開事件或純隨機，與手牌、聽牌無關 */
-  say(seat, ev, prob = 1, delay = 0, gap) {
+  say(...a) { safe(() => this.speak(...a))(); }
+  speak(seat, ev, prob = 1, delay = 0, gap) {
     if (!seat || this.flash || Math.random() > prob || document.hidden) return; const now = Date.now(); if (now - this.lastSay < 5000 && ['taunt', 'idle', 'chi', 'pong'].includes(ev)) return;
     const l = LINES[this.m.seats[seat - 1]]?.[ev]; if (!l?.length) return; this.lastSay = now;
     this.later(delay, () => { if (this.v.$('[data-over]').hidden) fx.speech(this.v.seatEl(seat), l[rand(l.length)], { polite: this.m.s.phase !== 'end', gap }); });
@@ -281,6 +286,7 @@ class Table {
       if (!d || e.pointerId !== d.pid) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (!d.drag && dy < -14 && -dy > Math.abs(dx) * .8) { d.drag = d.moved = true; d.b.classList.add('drag'); }
       if (d.drag) { lift(d.b).transform = `translate(${dx}px,${Math.min(0, dy)}px) scale(1.08)`; return; }
+      if (dy > 14) d.moved = true;   // 往下拖＝反悔，放開時不算點
       if (Math.abs(dx) > 12) {   // 橫向滑過去：換選別張
         const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ht'); if (o && o !== d.b && H.contains(o)) { Object.assign(d, { b: o, id: +o.dataset.id, was: false, moved: true, x: e.clientX, y: e.clientY }); this.v.select(d.id); audio.sfx('tick', { gain: .3 }); this.msg(); }
       }
@@ -313,7 +319,8 @@ class Table {
       else if ((e.key === 'Enter' || e.key === 'ArrowUp') && i >= 0 && !e.target.closest?.('button')) { discard(ids[i]); e.preventDefault(); }
     };
     const redraw = () => { if (this.dead || !this.v.relayout()) return; this.v.hand(true); [0, 1, 2, 3].forEach(s => this.v.river(s)); this.showLast(); };
-    const vis = () => { if (!document.hidden) redraw(); };
+    // 切到背景：牌局停在原地，回來再繼續，不會錯過別人打了什麼；計時器也不在背景跑
+    const vis = () => { this.hold('bg', document.hidden); if (document.hidden) clearTimeout(this.idle); else redraw(); };
     addEventListener('keydown', key); document.addEventListener('visibilitychange', vis);
     this.off = () => { removeEventListener('keydown', key); document.removeEventListener('visibilitychange', vis); };
     let W = 0, HH = 0; this.ro = new ResizeObserver(() => { const r = this.root.getBoundingClientRect(); if (Math.abs(r.width - W) < 1 && Math.abs(r.height - HH) < 1) return; W = r.width; HH = r.height; redraw(); }); this.ro.observe(this.root);
@@ -333,11 +340,13 @@ class Table {
     sheet({ title: plain(f.title) || gradeName(f.grade), html: `<p>${esc(plain(f.why))}</p>${row(f.act, '你選了' + actionText(f.act), '')}${row(f.best, actionText(f.best) + '更好', 'best')}` });
   }
   tools() { const v = this.v; v.$('[data-a="speed"]').textContent = SPEEDS.find(x => x[0] === this.set.speed)?.[1] || '1x'; v.$('[data-a="nocall"]').setAttribute('aria-pressed', !!this.nocall); }
+  /** 暫停牌局的理由可以疊加（選單、切到背景），全部解除才繼續 */
+  hold(why, on) { const h = this.holds ||= new Set(); if (on) h.add(why); else h.delete(why); this.g?.pause(!this.flash && h.size > 0); }
   applySpeed() { if (!this.dead) fx.speed(this.rate); }
   autoplay(on) { this.auto = on; if (!on) return; if (this.ask) { const a = this.ask; this.onAsk(a); } if (this.m.status === 'handEnd') this.next(); }
   menu() {
-    this.g.pause(true);
-    menuSheet({ retry: this.retry, onClose: () => this.g.pause(false), onLeave: () => this.leave(), onChange: k => {
+    this.hold('menu', true);
+    menuSheet({ retry: this.retry, onClose: () => this.hold('menu', false), onLeave: () => this.leave(), onChange: k => {
       if (k === 'speed') { this.applySpeed(); this.tools(); } if (k === 'rows') { this.v.opt.rows = this.set.rows; this.v.relayout(); this.v.all(this.md); this.showLast(); }
       if (k === 'hints') this.calcWaits(); if ((k === 'hints' || k === 'danger') && this.ask?.s.phase === 'turn') this.think0(this.ask.id); if (k === 'coach' && !this.set.coach) { this.fb = null; this.msg(); }
     } });
@@ -368,7 +377,11 @@ class Table {
   }
   showResult(animate) {
     const m = this.m; fx.skip(); this.ask = this.waits = this.fb = null; this.acts(null); this.msg(); this.v.center(); this.v.points(m.points);
-    handResult(this.v.$('[data-over]'), m, { prog: m.prog, animate: animate && !this.flash, on: { next: () => this.next(), leave: () => this.leave(), retry: step => go('table', { mode: 'retry', retry: { handId: m.last.id, step }, resumeAfter: true }) } });
+    const o = this.v.$('[data-over]');
+    try { handResult(o, m, { prog: m.prog, animate: animate && !this.flash, on: { next: () => this.next(), leave: () => this.leave(), retry: step => go('table', { mode: 'retry', retry: { handId: m.last.id, step }, resumeAfter: true }) } }); } catch (e) {   // 結算頁畫不出來也要能繼續打
+      report(e); o.innerHTML = '<div class="over-in"><section class="sum"><h2 class="rk" style="font-size:34px">這局打完了</h2><p>結算畫面沒畫出來，點數已經算好、牌譜也存了。</p></section></div><div class="over-foot"><button class="btn ghost press" data-a="leave">先離開</button><button class="btn big main press" data-a="next">繼續</button></div>';
+      o.hidden = false; o.onclick = e2 => { const a = e2.target.closest('[data-a]')?.dataset.a; if (a === 'next') this.next(); else if (a === 'leave') this.leave(); };
+    }
     if (this.auto) this.later(this.flash ? 0 : 600, () => this.next());
   }
   next() {

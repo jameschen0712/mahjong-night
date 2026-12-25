@@ -99,6 +99,7 @@ export function mount(root, { handId, step } = {}) {
     '[data-retry]': () => { stop(); const k = nextMine(); if (k >= 0) startTable({ mode: 'retry', retry: { handId: rec.id, step: frames[k].i } }); },
   });
   const key = e => { if (!rec || e.target.matches?.('input')) return; if (e.key === 'ArrowRight') { stop(); to(at + 1); } else if (e.key === 'ArrowLeft') { stop(); to(at - 1); } };
-  addEventListener('keydown', key);
-  return { unmount: () => { dead = true; clearInterval(play); removeEventListener('keydown', key); } };
+  const vis = () => { if (document.hidden && play) stop(); };
+  addEventListener('keydown', key); document.addEventListener('visibilitychange', vis);
+  return { unmount: () => { dead = true; clearInterval(play); document.removeEventListener('visibilitychange', vis); removeEventListener('keydown', key); } };
 }

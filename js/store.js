@@ -49,20 +49,61 @@ export function clean(x) {
   if (o.free.seats && !Array.isArray(o.free.seats)) o.free.seats = null;
   o.match = okMatch(o.match); if (o.match) o.match.judges = o.match.judges.filter(isObj);
   if (o.retry && !okMatch(o.retry.m)) o.retry = null;
+  for (const k of ['at', 'cloud']) if (k in o && !isObj(o[k])) delete o[k];
   return o;
 }
 const read = k => { try { const x = JSON.parse(localStorage.getItem(k)); return isObj(x) ? x : null; } catch { return null; } };
+/** 整份換掉內容，但保留同一個物件（畫面手上握著 data() 的參照） */
+const refill = (d, x) => { for (const k in d) delete d[k]; return Object.assign(d, x); };
 export function data() {
   if (!mem) {
     claim();
-    const x = read(KEY); mem = clean(x || read(BAK));
+    const x = read(KEY); mem = clean(x || read(BAK)); sig = regs(mem);
     if (x) try { localStorage.setItem(BAK, JSON.stringify({ ...x, match: null, retry: null })); } catch { /* 沒空間就不留備份 */ }
   }
   return mem;
 }
-export function save() {
+// ───── 跟著帳號走的「登記值」 ─────
+// 這些值不能相加，也沒有誰比較大，兩台不同時以較晚改的為準。改動時間由 save() 比對後記在 d.at，寫入的地方不用管。
+const REG = { name: d => d.name, stake: d => [d.rules.base, d.rules.unit], back: d => d.settings.back, skin: d => d.settings.skin, title: d => d.settings.title };
+for (const k of ['multiRon', 'kongUpper', 'flowerWin', 'flowerBloom']) REG[k] = d => d.rules[k];
+/** 目前的登記值 {名稱: 值}；drill.*＝特訓難度與手感 [lv, run]，owed.*＝這站的魔王還欠一場 */
+export function regs(d) {
+  const o = {}; for (const k in REG) o[k] = REG[k](d);
+  for (const k in d.drills) if (isObj(d.drills[k])) o['drill.' + k] = [d.drills[k].lv || 1, d.drills[k].run || 0];
+  for (const k in d.career) if (d.career[k].bossOwed !== undefined) o['owed.' + k] = !!d.career[k].bossOwed;
+  return o;
+}
+export function setRegs(d, o) {
+  for (const k in o) {
+    const v = o[k], [a, b] = k.split('.');
+    if (k === 'name') d.name = v; else if (k === 'stake') [d.rules.base, d.rules.unit] = v;
+    else if (k === 'back' || k === 'skin' || k === 'title') d.settings[k] = v;
+    else if (a === 'drill') Object.assign((d.drills ||= {})[b] ||= { n: 0, ok: 0 }, { lv: v[0], run: v[1] });
+    else if (a === 'owed') (d.career[b] ||= {}).bossOwed = v;
+    else if (k in REG) d.rules[k] = v;
+  }
+}
+let sig = null, saveFn = null;
+function stamp(d) {
+  const now = regs(d); if (!sig) { sig = now; return; }
+  for (const k in now) if (JSON.stringify(now[k]) !== JSON.stringify(sig[k])) (d.at ||= {})[k] = Math.max(Date.now(), (d.at[k] || 0) + 1);
+  sig = now;
+}
+/** 內容是從別處合併進來的（不是玩家在這台改的）：不要當成新的改動 */
+export const settled = () => { sig = regs(data()); };
+/** 每次存檔後呼叫；why：'save' 或 'hand'（剛存了一局牌譜） */
+export const onSave = fn => { saveFn = fn; };
+const saved = why => { try { saveFn?.(why); } catch { /* 同步出錯不能影響存檔 */ } };
+/** 清成全新的進度。keepDevice：留下這台裝置自己的設定（音量、速度、手勢） */
+export function wipe(keepDevice = false) {
+  const d = data(), { back, skin, title, ...own } = d.settings, x = structuredClone(DEFAULTS);
+  if (keepDevice) x.settings = { ...x.settings, ...own };
+  refill(d, x); settled();
+}
+export function save(quiet) {
   if (!owns()) return false;
-  const d = data(); d.savedAt = Date.now(); let t; try { t = JSON.stringify(d); } catch { return false; }
+  const d = data(); d.savedAt = Date.now(); stamp(d); if (quiet !== true) saved('save'); let t; try { t = JSON.stringify(d); } catch { return false; }
   try { localStorage.setItem(KEY, t); return writable = true; } catch { /* 滿了或被禁用 */ }
   try { localStorage.removeItem(BAK); localStorage.setItem(KEY, t); return writable = true; } catch { /* 改存 IndexedDB */ }
   writable = false; spare(); return false;
@@ -92,7 +133,7 @@ export async function open() {
   try { db = await connect(); } catch { db = null; return false; }
   try {   // 上次 localStorage 寫不進去，進度在 IndexedDB 裡比較新：接回來（保留同一個物件參照）
     const r = await tx('readonly', o => o.get(SPARE)), x = r && JSON.parse(r.data), d = data();
-    if (isObj(x) && (x.savedAt || 0) > (d.savedAt || 0)) { for (const k in d) delete d[k]; Object.assign(d, clean(x)); }
+    if (isObj(x) && (x.savedAt || 0) > (d.savedAt || 0)) { refill(d, clean(x)); settled(); }
   } catch { /* 沒有就算了 */ }
   return true;
 }
@@ -111,19 +152,41 @@ export async function hands() {
   const got = new Set(a.map(h => h.id)); for (const h of memHands.values()) if (!got.has(h.id)) a.push(h);
   return a.filter(h => isObj(h) && isObj(h.params) && Array.isArray(h.actions)).sort((x, y) => y.t - x.t);
 }
+// 雲端同步用：只讀鍵、只讀需要的幾局，不把三百局全搬進記憶體
+export async function handIds() {
+  let a = []; if (ready()) try { a = (await tx('readonly', o => o.getAllKeys())).filter(k => k !== SPARE); } catch { /* 用記憶體裡的 */ }
+  return [...new Set([...a, ...memHands.keys()])].sort();
+}
+/** 一次存進多局（從雲端下載的）：已經有的不動，超過上限的舊局不存。回傳實際存了幾局 */
+export async function putHands(list) {
+  const have = new Set(await handIds()), all = [...have, ...list.map(h => h.id)].sort().slice(-MAX_HANDS), keep = new Set(all), add = list.filter(h => !have.has(h.id) && keep.has(h.id)).sort((a, b) => a.id < b.id ? 1 : -1);
+  let n = 0;
+  for (let i = 0; i < add.length; i += 10) {
+    const part = add.slice(i, i + 10);
+    if (ready()) try { await tx('readwrite', o => { let q; for (const h of part) q = o.put(h); return q; }); n += part.length; continue; } catch (e) { if (e?.name === 'QuotaExceededError') break; }
+    for (const h of part) if (memHands.size < 60) { memHands.set(h.id, h); n++; }
+  }
+  if (n && ready()) try { await trim(MAX_HANDS); } catch { /* 下次再修剪 */ }
+  return n;
+}
 // id 開頭是時間，鍵的順序就是先後：只留最新的 keep 局
 const trim = keep => tx('readwrite', o => { const q = o.getAllKeys(); q.onsuccess = () => { const k = q.result.filter(i => i !== SPARE); for (const i of k.slice(0, Math.max(0, k.length - keep))) o.delete(i); }; });
-export async function putHand(h) {
+export async function putHand(h) { await keepHand(h); saved('hand'); }
+async function keepHand(h) {
   memHands.set(h.id, h);
   if (ready()) for (const keep of [MAX_HANDS, 60, 10]) try { await tx('readwrite', o => o.put(h)); memHands.delete(h.id); await trim(keep); return; } catch (e) { if (e?.name !== 'QuotaExceededError') break; try { await trim(keep >> 1); } catch { break; } }   // 容量不足：清掉舊的再試
   while (memHands.size > 60) memHands.delete(memHands.keys().next().value);
 }
-export async function getHand(id) { return memHands.get(id) || (await hands()).find(h => h.id === id) || null; }
+export async function getHand(id) { if (memHands.has(id)) return memHands.get(id); let h = null;
+  if (ready()) try { h = await tx('readonly', o => o.get(id)); } catch { /* 讀不到就當作沒有 */ }
+  return id !== SPARE && isObj(h) && isObj(h.params) && Array.isArray(h.actions) ? h : null; }
 export async function clearHands() { memHands.clear(); try { localStorage.removeItem(BAK); } catch { /* 被禁用 */ } if (ready()) await tx('readwrite', o => o.clear()); }
-export async function exportAll() { return JSON.stringify({ app: KEY, data: data(), hands: await hands() }); }
-export async function importAll(text) {
+export async function exportAll() { const { cloud, ...d } = data(); return JSON.stringify({ app: KEY, data: d, hands: await hands() }); }
+/** 讀備份。join(現在的, 備份的)：已經連著帳號時改成合在一起，不是換掉 */
+export async function importAll(text, join) {
   const x = JSON.parse(text); if (x?.app !== KEY || !isObj(x.data)) throw new Error('這不是《聽牌夜》的備份檔');
-  mem = clean(x.data); save();
+  const { cloud, ...own } = x.data, fresh = clean(own); if (join) join(data(), fresh); else { refill(data(), fresh); settled(); } save();
   const a = (Array.isArray(x.hands) ? x.hands : []).filter(h => isObj(h) && typeof h.id === 'string' && isObj(h.params) && Array.isArray(h.actions));
-  for (const h of a.sort((p, q) => p.t - q.t).slice(-MAX_HANDS)) await putHand(h);
+  for (const h of a.sort((p, q) => p.t - q.t).slice(-MAX_HANDS)) await keepHand(h);
+  saved('hand');
 }

@@ -68,6 +68,7 @@ export class View {
     const L = this.L = layout(r.width, r.height, { rows: this.opt.rows, sat: parseFloat(pc.paddingTop) || px('--x'), sab: parseFloat(pc.paddingBottom) || 0, sal: parseFloat(pc.paddingLeft) || 0, sar: parseFloat(pc.paddingRight) || 0 });
     const S = { hw: L.hw, hh: L.hh, hh2: L.hh, rw: L.river.w, rwt: L.river.wt, toph: L.topH, opph: L.oppH, barh: L.barH, striph: L.stripH, handh: L.handH, both: L.bottomH, sidew: L.sideW, midy: L.midY, midh: L.midH, block: L.blockW, ctr: L.ctr, g: L.g, mw: L.meldW, toph3: L.river.tr * L.river.wt * 4 / 3, topw: L.river.tp * L.river.wt, sw: L.river.sc * L.river.w, sh: L.river.sr * L.river.h };
     for (const k in S) this.tb.style.setProperty('--' + k, S[k].toFixed(2) + 'px');
+    document.documentElement.style.setProperty('--toastb', (L.wide ? L.handH + L.barH + 6 : L.bottomH + 4).toFixed(0) + 'px');   // 提示放在自己資訊列上方，不蓋手牌和按鈕
     this.tb.classList.toggle('wide', L.wide); this.tb.classList.toggle('small', L.small); for (const c of ['low', 'tall', 'big']) this.tb.classList.toggle(c, L[c]); this.tb.classList.toggle('two', L.two);
     return true;
   }

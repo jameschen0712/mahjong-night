@@ -3,6 +3,8 @@ import { boot, go, superseded, lookNew, build, current, errors, report, toast, a
 import * as store from './store.js';
 import { mountSprite } from './art/tiles-art.js';
 import * as fx from './fx.js';
+import * as account from './ui/account.js';
+import './ui/touch.js';
 
 export const VERSION = '1.0.0';
 // 牌桌掛載時會把自己的控制器放進 hook.table：{state(), legal(), act(a), autoplay(on), speed(x)}
@@ -30,7 +32,7 @@ async function init() {
   document.documentElement.dataset.debug = new URLSearchParams(location.search).get('debug') || '';
   await store.open(); applyPrefs(); applyAudio();   // 進度可能剛從備援處接回來
   if (!store.persistent()) toast('這個瀏覽器不讓存檔：可以玩，但關掉後進度不會留下', 5000);
-  navigator.storage?.persist?.().catch(() => {});
+  navigator.storage?.persist?.().catch(() => {}); account.start();
   const want = location.hash.slice(1); if (want) history.replaceState(null, '', location.pathname + location.search);
   // 牌桌上按重新整理：直接回到原本那一手
   let live = ''; try { live = sessionStorage.getItem('mj-table') || ''; } catch { /* 無痕模式 */ }
