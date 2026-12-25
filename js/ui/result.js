@@ -74,7 +74,7 @@ export function handResult(over, m, { prog, animate = true, on }) {
   const wins = [...r.winners].sort((a, b) => (a.seat !== 0) - (b.seat !== 0)).map(w => {
     const top = Math.max(...w.pays.map(p => p.tai)), items = [...w.items, ...(w.seat === S.dealer ? r.dealerItems : [])];
     lists.push(items.map(i => ({ name: i.name, tai: i.tai })));
-    return `<section class="rw"><div class="hd2"><span>${w.seat ? nm(w.seat) : '你'}胡的牌</span>${items.length ? '' : `<span class="muted">${top ? '牌型 0 台' : '沒有台數，只收底'}</span>`}</div>
+    return `<section class="rw won"><div class="hd2"><span>${w.seat ? nm(w.seat) : '你'}胡的牌</span>${items.length ? '' : `<span class="muted">${top ? '牌型 0 台' : '沒有台數，只收底'}</span>`}</div>
       ${handRow(m, w.seat, w, 'big')}${w.flowerWin ? `<div class="rh">${S.flowers[w.seat].map(i => t(i)).join('')}<span class="muted">＋搶到</span>${t(w.winId, 'win-tile')}</div>` : ''}<div data-list></div>
       <div class="calc">${w.pays.map(p => `<p><span>${nm(p.from)}付</span><span class="num">底 ${u.base}${p.tai ? `＋${p.tai} 台×${u.unit}` : ''}</span><b class="num">${pts(p.amount)}</b></p>`).join('')}${w.seat !== S.dealer && w.pays.some(p => p.dealerTai) && top ? `<p class="muted">莊家輸要多付 ${w.pays.find(p => p.dealerTai).dealerTai} 台</p>` : ''}</div></section>`;
   }).join('');
@@ -85,7 +85,7 @@ export function handResult(over, m, { prog, animate = true, on }) {
   const bad = worst(m.last.judges), retry = m.mode === 'retry';
   const review = `<section class="rw"><div class="hd2"><span>${avg == null ? '這局的決定' : words(avg)}</span>${avg == null ? '' : `<span class="chip ${avg >= 90 ? 'good' : avg >= 78 ? 'ok' : avg >= 62 ? 'minor' : 'bad'}">決策 ${avg} 分</span>`}</div>
     ${bad.length ? bad.map(j => missRow(j, retry ? '<span></span>' : `<button class="btn small ghost press" data-retry="${j.step}" aria-label="從這裡重打">重打</button>`, m.last)).join('') : `<p class="muted">${avg == null ? '這局沒有遇到有差別的選擇。' : '這局沒有明顯失誤。輸贏看運氣，判斷是你的。'}</p>`}</section>`;
-  over.innerHTML = `<div class="over-in">${topHtml(m, tag)}${wins}${prog ? xpHtml(m.xpH, '這局') + unlockHtml(prog) : ''}${review}<section class="seats"><div class="hd2">攤牌看看</div>${seats}</section></div>
+  over.innerHTML = `<div class="over-in"><div class="over-l">${topHtml(m, tag)}${prog ? xpHtml(m.xpH, '這局') + unlockHtml(prog) : ''}</div><div class="over-r">${wins}${review}<section class="seats"><div class="hd2">攤牌看看</div>${seats}</section></div></div>
     <div class="over-foot">${retry ? '' : `<button class="btn ghost press" data-a="leave">先離開</button>`}<button class="btn big main press" data-a="next">${retry ? '看比較' : isLast(m) ? '看整場成績' : '下一局'}${icon('next')}</button></div>`;
   over.hidden = false;
   over.onclick = e => { const b = e.target.closest('[data-retry]'), a = e.target.closest('[data-a]')?.dataset.a; if (b) on.retry(+b.dataset.retry); else if (a === 'next') on.next(); else if (a === 'leave') on.leave(); };
@@ -124,10 +124,10 @@ export function matchSummary(over, m, { final = {}, on }) {
   const text = boss ? beat ? '這張桌子，今晚算你的。' : '輸了沒有懲罰，隨時可以再來一次。' : verdict(m, me);
   const duel = !boss && m.mode === 'career' && !final.story && (x => x.bossReady && !x.bossBeaten)(venueInfo(m.venue));   // 星星夠了：直接從這裡挑戰，不必繞回地圖
   const fwd = final.story || boss || duel, again = !final.story && !(boss && !beat);
-  over.innerHTML = `<div class="over-in"><section class="sum"><p class="muted">${esc(v?.name || '')}・共 ${m.history.length} 局</p><h2 class="rk" ${boss ? 'style="font-size:38px"' : ''}>${title}</h2>${stars}<p>${text}</p></section>
-    <section class="seats">${order.map(s => `<div class="seatrow ${s ? '' : 'me'} ${rk[s] === 1 ? 'w' : ''}">${avatar(m, s, rk[s] === 1 ? 'win' : 'idle')}<div class="n">${esc(nameOfSeat(m, s))}<small>第 ${rk[s]} 名・胡 ${m.history.filter(h => h.winners.includes(s)).length} 次・放槍 ${m.history.filter(h => h.type === 'ron' && h.loser === s).length} 次</small></div><span></span><span class="p num">${pts(m.points[s])}</span></div>`).join('')}</section>
+  over.innerHTML = `<div class="over-in whole"><div class="over-l"><section class="sum"><p class="muted">${esc(v?.name || '')}・共 ${m.history.length} 局</p><h2 class="rk" ${boss ? 'style="font-size:38px"' : ''}>${title}</h2>${stars}<p>${text}</p></section>${xpHtml(m.xpM, '整場')}${un ? `<section class="unl"><div>${icon('table')}<span>新的牌桌開了：${esc(un.name)}</span></div></section>` : ''}${unlockHtml(final)}</div>
+    <div class="over-r"><section class="seats">${order.map(s => `<div class="seatrow ${s ? '' : 'me'} ${rk[s] === 1 ? 'w' : ''}">${avatar(m, s, rk[s] === 1 ? 'win' : 'idle')}<div class="n">${esc(nameOfSeat(m, s))}<small>第 ${rk[s]} 名・胡 ${m.history.filter(h => h.winners.includes(s)).length} 次・放槍 ${m.history.filter(h => h.type === 'ron' && h.loser === s).length} 次</small></div><span></span><span class="p num">${pts(m.points[s])}</span></div>`).join('')}</section>
     <section class="rw"><div class="cmp2"><div><b class="num">${avg}</b><br><span>決策平均</span></div><div><b class="num">${m.scores.filter(x => x >= 100).length}</b><br><span>好棋</span></div><div><b class="num">${m.history.filter(h => h.winners.includes(0)).length}</b><br><span>胡牌</span></div></div></section>
-    ${xpHtml(m.xpM, '整場')}${un ? `<section class="unl"><div>${icon('table')}<span>新的牌桌開了：${esc(un.name)}</span></div></section>` : ''}${unlockHtml(final)}<section class="paper"><b>打牌小抄</b><p>${esc(tip())}</p></section></div>
+    <section class="paper"><b>打牌小抄</b><p>${esc(tip())}</p></section></div></div>
     <div class="over-foot"><button class="btn ghost press" data-a="home">${m.mode === 'free' ? '回首頁' : '回地圖'}</button>${again ? `<button class="btn press ${fwd ? '' : 'big main'}" data-a="again">再來一場</button>` : ''}${fwd ? `<button class="btn big main go press" data-a="${duel ? 'duel' : 'go'}">${final.story ? '接下來' : duel ? `挑戰${esc(CHAR_BY_ID[v.boss].name)}` : boss && !beat ? '再挑戰' : '下一步'}${icon(duel ? 'crown' : 'next')}</button>` : ''}</div>`;
   over.hidden = false;
   over.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) on(a, { beat }); };
@@ -142,9 +142,9 @@ const tip = () => { const a = TIPS[Math.floor(Math.random() * TIPS.length)]; ret
 export function retryCompare(over, m, old, { on, better, resumable }) {
   const st = m.retry.step, av = x => { const h = handScore(x); return h == null ? null : Math.round(h); }, b = m.last.judges, A = av(old.judges.filter(j => j.step >= st)), B = av(b);
   const what = r => { const w = r.result.winners.find(x => x.seat === 0); return w ? (r.result.type === 'tsumo' ? '自摸 ' : '胡牌 ') + w.tai + ' 台' : r.result.type === 'exhaust' ? '流局' : r.result.loser === 0 ? '放槍' : '別人胡'; };
-  over.innerHTML = `<div class="over-in"><section class="sum"><h2 class="rk" style="font-size:34px">${better ? '這次想得更清楚' : B != null && B === A ? '判斷一樣穩' : '換個打法試過了'}</h2><p class="muted">從同一手開始，只有你的選擇不同，後面的發展也會跟著改變。</p></section>
-    <section class="rw"><div class="cmp2"><span>原本</span><span></span><span>這次</span><b class="num">${A ?? '－'}</b><span>決策分</span><b class="num ${better ? 'up' : ''}">${B ?? '－'}</b><b class="num">${signed(old.delta[0])}</b><span>點數</span><b class="num ${m.last.delta[0] > old.delta[0] ? 'up' : ''}">${signed(m.last.delta[0])}</b><strong>${what(old)}</strong><span>結果</span><strong>${what(m.last)}</strong></div></section>
-    ${worst(b).length ? `<section class="rw"><div class="hd2">這次還能更好的地方</div>${worst(b).map(j => missRow(j, '<span></span>', m.last)).join('')}</section>` : ''}<p class="muted center">重打不計經驗與戰績。</p></div>
+  over.innerHTML = `<div class="over-in whole"><div class="over-l"><section class="sum"><h2 class="rk" style="font-size:34px">${better ? '這次想得更清楚' : B != null && B === A ? '判斷一樣穩' : '換個打法試過了'}</h2><p class="muted">從同一手開始，只有你的選擇不同，後面的發展也會跟著改變。</p></section></div>
+    <div class="over-r"><section class="rw"><div class="cmp2"><span>原本</span><span></span><span>這次</span><b class="num">${A ?? '－'}</b><span>決策分</span><b class="num ${better ? 'up' : ''}">${B ?? '－'}</b><b class="num">${signed(old.delta[0])}</b><span>點數</span><b class="num ${m.last.delta[0] > old.delta[0] ? 'up' : ''}">${signed(m.last.delta[0])}</b><strong>${what(old)}</strong><span>結果</span><strong>${what(m.last)}</strong></div></section>
+    ${worst(b).length ? `<section class="rw"><div class="hd2">這次還能更好的地方</div>${worst(b).map(j => missRow(j, '<span></span>', m.last)).join('')}</section>` : ''}<p class="muted center">重打不計經驗與戰績。</p></div></div>
     <div class="over-foot"><button class="btn ghost press" data-a="again">再試一次</button><button class="btn big main press" data-a="done">${resumable ? '回到牌局' : '完成'}${icon('next')}</button></div>`;
   over.hidden = false; over.onclick = e => { const x = e.target.closest('[data-a]')?.dataset.a; if (x) on(x); };
   if (better) fx.confetti();

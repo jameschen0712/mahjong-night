@@ -3,7 +3,7 @@ const KEY = 'tingpai-night-v1';
 export const DEFAULTS = {
   v: 1, name: '你', tutorialDone: false, xp: 0, combo: 0,
   settings: { music: 0.6, sfx: 0.9, speed: 1, tap: 'double', rows: 2, hints: true, danger: false, coach: true, back: 'jade', skin: 'auto', title: 0, reduced: false },
-  rules: { base: 100, unit: 20, multiRon: true, flowerWin: true, flowerBloom: true },
+  rules: { base: 100, unit: 20, multiRon: true, kongUpper: true, flowerWin: true, flowerBloom: true },
   career: {},      // {venueId:{stars, bossBeaten, bossLost, best, storyBefore, storyBoss, storyAfter}}
   stats: {},       // 成就 stat 計數，見 content.js 檔頭
   achievements: {}, // {id: 時間}

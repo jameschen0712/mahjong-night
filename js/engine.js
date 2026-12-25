@@ -28,7 +28,7 @@
 //   melds 的 addkong 另有 added:後加的那張。被搶槓時該槓還原為 pong，被搶的牌放進該家 rivers（claimed,robbed:true）。
 //   放槍胡的牌留在牌河（claimed:true），不會搬進胡家 s.hands；result.winners[].hand 才含胡的那張。
 //
-// 【opts】base 100、unit 20、multiRon true（一炮多響；false=截胡）、
+// 【opts】base 100、unit 20、multiRon true（一炮多響；false=截胡）、kongUpper true（可明槓上家；false=上家的牌只能碰）、
 //   flowerWin true（八仙過海／七搶一，湊成立即自動結束）、flowerBloom true（摸牌補花後自摸也算槓上開花）
 //
 // 【事件】（完整資訊，給介面用；要給單一座位看請用 maskEvent(ev, seat)）
@@ -46,7 +46,7 @@ import { ALL, rng, kindOf, isFlower, sortIds } from './tiles.js';
 import { isWin, score, waitsOf, payments, dealerTaiOf, dealerItemsOf } from './score.js';
 
 export const RESERVE = 16;
-export const DEFAULT_OPTS = { base: 100, unit: 20, multiRon: true, flowerWin: true, flowerBloom: true };
+export const DEFAULT_OPTS = { base: 100, unit: 20, multiRon: true, kongUpper: true, flowerWin: true, flowerBloom: true };
 const SEATS = [0, 1, 2, 3];
 const copyAct = a => a.ids ? { ...a, ids: a.ids.slice() } : { ...a };
 const copyMeld = m => ({ ...m, tiles: m.tiles.slice() });
@@ -207,7 +207,7 @@ function openClaim(s, id, from, kong) {
     if (!s.passed[seat] && isWin([...h, id], s.melds[seat].length)) o.push({ t: 'ron' });
     if (!kong && s.left > 0) {   // 最後一張打出後只能胡
       const same = byKind(h, k);
-      if (same.length === 3) o.push({ t: 'kong' });
+      if (same.length === 3 && (s.opts.kongUpper !== false || seat !== (from + 1) % 4)) o.push({ t: 'kong' });
       if (same.length >= 2) o.push({ t: 'pong', ids: same.slice(0, 2) });
       if (seat === (from + 1) % 4) for (const ids of chiSets(h, k)) o.push({ t: 'chi', ids });
     }

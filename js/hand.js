@@ -117,11 +117,11 @@ export class Hand {
   }
   add(k) { this.c[k]++; this.key[SUIT[k]] += POW[k]; this.hash += HASH[k]; }
   sub(k) { this.c[k]--; this.key[SUIT[k]] -= POW[k]; this.hash -= HASH[k]; }
-  shanten() {
+  shanten(ligu = true) {                     // ligu=false：只看 5 面子＋1 對，不算嚦咕嚦咕
     const K = this.key, r0 = row(0, K[0]), r1 = row(1, K[1]), r2 = row(2, K[2]), r3 = row(3, K[3]);
     conv(pool, r0, r1, T1); conv(T1, 0, r2, T2);
     let v = join(T2, this.need, r3);
-    if (this.need === 5) v = Math.min(v, liguDist(this.c));
+    if (ligu && this.need === 5) v = Math.min(v, liguDist(this.c));
     return v - 1;
   }
   // 摸到哪些牌會讓向聽前進：把結果寫進 out（kind 陣列），回傳目前向聽

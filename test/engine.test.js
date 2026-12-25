@@ -264,3 +264,11 @@ test('nextHand 換圈', () => {
   assert.deepEqual(nextHand(mk(1, 0, [3], 2)), { dealer: 2, round: 1, streak: 0, firstDealer: 2 });
   assert.deepEqual(nextHand(mk(3, 0, [1, 3])), { dealer: 3, round: 0, streak: 4, firstDealer: 0 });
 });
+
+test('明槓上家可以關閉：上家的牌只剩碰，其他家不受影響', () => {
+  const mk = (kongUpper, who) => { const X = '123s456s789s1478m147p', hands = ['9p' + J, X, X, X].map((h, i) => i && i !== who ? '' : h); hands[who] = '999p123m456m78m33s55z6p'; const { s } = setup({ dealer: 0, opts: { kongUpper }, hands }); dis(s, 0, '9p'); return s; };
+  assert.ok(has(mk(true, 1), 1, 'kong'));
+  const s = mk(false, 1); assert.ok(!has(s, 1, 'kong')); assert.ok(has(s, 1, 'pong'));
+  assert.ok(has(mk(false, 2), 2, 'kong'));
+  assert.ok(has(mk(undefined, 1), 1, 'kong'), '舊存檔沒有這個欄位時照原規則');
+});

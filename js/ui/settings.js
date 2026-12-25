@@ -27,6 +27,7 @@ export function mount(root) {
     <section class="card stack"><h2 class="sub">規則</h2>
       <div class="se-f"><span>底 / 每台</span>${seg('stake', stake, `${r.base}-${r.unit}`)}</div>
       ${sw('multiRon', '一炮多響', '關掉就是截胡，只有最近的一家能胡', r.multiRon)}
+      ${sw('kongUpper', '可以明槓上家', '關掉後，上家打的牌只能吃或碰，不能槓', r.kongUpper)}
       <small class="muted">從下一桌開始算，進行中的那桌不變。</small></section>
     <section class="card stack"><h2 class="sub">你的資料</h2>
       <label class="se-f"><span>牌桌上怎麼叫你</span><input class="se-name" maxlength="8" value="${esc(data().name)}" autocomplete="off" enterkeyhint="done"></label>
@@ -54,7 +55,7 @@ export function mount(root) {
   root.addEventListener('input', e => { const k = e.target.dataset.vol; if (!k) return; update(d => { d.settings[k] = e.target.value / 100; }); e.target.nextElementSibling.textContent = e.target.value; applyAudio(); });
   root.addEventListener('change', async e => {
     const t = e.target;
-    if (t.dataset.sw) { const k = t.dataset.sw; update(d => { (k === 'multiRon' ? d.rules : d.settings)[k] = t.checked; }); audio.sfx('tap'); if (k === 'reduced') applyReduced(); }
+    if (t.dataset.sw) { const k = t.dataset.sw; update(d => { (k === 'multiRon' || k === 'kongUpper' ? d.rules : d.settings)[k] = t.checked; }); audio.sfx('tap'); if (k === 'reduced') applyReduced(); }
     else if (t.dataset.vol === 'sfx') audio.sfx('discard');
     else if (t.classList.contains('se-name')) { update(d => { d.name = t.value.trim().slice(0, 8) || '你'; }); t.value = data().name; toast(`好，${data().name === '你' ? '就叫你「你」' : data().name}`); }
     else if (t.matches('[data-file]') && t.files[0]) {

@@ -19,7 +19,8 @@ export function mount(root) {
     <section class="stack"><h2 class="sub">打多久</h2><div class="seg" data-len>${LEN.map(([k, t]) => `<button data-l="${k}">${t}</button>`).join('')}</div><small class="muted" data-lenhint></small></section>
     <section class="stack"><h2 class="sub">在哪打</h2><div class="fr-venues">${VENUES.map(v => `<button class="press" data-v="${v.id}" aria-label="${v.name}">${thumbOf(v.id)}<b>${v.name.replace('收市後的', '').replace('榕樹下', '').replace('客廳', '').replace('招待所', '')}</b></button>`).join('')}</div></section>
     <section class="stack"><h2 class="sub">打多大</h2><div class="seg" data-stake>${STAKES.map(([b, u]) => `<button data-b="${b}" data-u="${u}">底 ${b}<br>每台 ${u}</button>`).join('')}</div><small class="muted" data-stakehint></small>
-      <label class="switch"><input type="checkbox" data-multi ${r.multiRon ? 'checked' : ''}><i></i><span>一炮多響<br><small class="muted">關掉就是截胡，只有最近的一家能胡</small></span></label></section>
+      <label class="switch"><input type="checkbox" data-multi ${r.multiRon ? 'checked' : ''}><i></i><span>一炮多響<br><small class="muted">關掉就是截胡，只有最近的一家能胡</small></span></label>
+      <label class="switch"><input type="checkbox" data-kong ${r.kongUpper ? 'checked' : ''}><i></i><span>可以明槓上家<br><small class="muted">關掉後，上家打的牌只能吃或碰</small></span></label></section>
   </div><div class="foot"><div class="cr-foot"><button class="btn main big wide press" data-start>${icon('play')}開打</button></div></div>`;
   const $ = s => root.querySelector(s), box = $('.fr-table');
   const paint = () => {
@@ -43,6 +44,7 @@ export function mount(root) {
     '[data-rand]': () => { const p = CHARS.map(c => c.id); for (let i = p.length - 1; i; i--) { const j = Math.random() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; } seats = p.slice(0, 3); at = 0; audio.sfx('dice'); paint(); },
     '[data-start]': () => startTable({ mode: 'free', venue: f.venue, seats, hands: f.len[0] === 'r' ? { type: 'round', n: +f.len[1] } : { type: 'hands', n: +f.len } }),
   });
+  $('[data-kong]').onchange = e => { r.kongUpper = e.target.checked; paint(); };
   $('[data-multi]').onchange = e => { r.multiRon = e.target.checked; paint(); };
   paint(); audio.music('title');
   return {};

@@ -10,7 +10,7 @@ import { enter } from './career.js';
 import * as audio from '../audio.js';
 import * as fx from '../fx.js';
 
-const POS = ['你', '下家', '對家', '上家'];
+const POS = ['你', '下家', '對家', '上家'], WHO = [null, 'ming', 'meiling', 'hao'], once = {}, head = k => WHO[k] ? once[k] ||= `<span class="avatar">${portrait(WHO[k], 'idle')}</span>` : '';
 export function mount(root) {
   let i = 0, solved = false, picked = new Set(), dead = false;
   root.innerHTML = `<div class="tu-top"><button class="btn small ghost press" data-quit>${icon('close')}離開</button><div class="tu-prog" aria-hidden="true">${TUTORIAL.map(() => '<i></i>').join('')}</div><small class="num" data-n></small></div>
@@ -32,8 +32,8 @@ export function mount(root) {
   function deskHtml(st) {
     if (st.showcase) return st.flowers ? `<div class="tu-show"><small>花牌</small>${tiles(st.flowers, { w: 34 })}</div>` : '';
     const r = (st.rivers || [[], [], [], []]).map((x, k) => st.offer?.from === k ? [...x, st.offer.id] : x);
-    const col = k => `<div class="tu-r tr${k} ${st.offer?.from === k ? 'hot' : ''}"><small>${POS[k]}</small>${tiles(r[k], { w: r[k].length > 4 ? 22 : 30, cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : id === st.fresh ? 'fresh' : '' })}</div>`;
-    return `<div class="tu-table ${st.target === 'river' ? 'focus' : ''}">${[2, 3, 1, 0].map(col).join('')}</div>`;
+    const col = k => `<div class="tu-r tr${k} ${st.offer?.from === k ? 'hot' : ''}"><span class="tu-who">${head(k)}<small>${POS[k]}</small></span>${tiles(r[k], { w: r[k].length > 4 ? 'var(--tur5, 22px)' : 'var(--tur, 30px)', cls: (id, n) => st.offer?.from === k && n === r[k].length - 1 ? 'offer' : id === st.fresh ? 'fresh' : '' })}</div>`;
+    return `<div class="tu-table ${st.target === 'river' ? 'focus' : ''}">${[2, 3, 1, 0].map(col).join('')}<div class="tu-mid" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M36.2 53.2A24 24 0 1 0 18 50.8"/><path d="M14.2 42.6L18 50.8L9 51.6"/></svg><b>輪流<br>打牌</b></div></div>`;
   }
   function handHtml(st) {
     const tag = 'button', cls = id => `${solved && good(st, id) && st.action.type === 'tapTile' || id === st.won ? 'win' : ''}`;

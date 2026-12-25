@@ -36,9 +36,11 @@ function mid(view, legal, style, random) {
   const st = paramsFor(style, 'mid'), { options, table } = evaluate(view, legal, st);
   const alarm = table.opp.some(o => o.pT > .5);
   const ready = options.some(o => o.action.t === 'discard' && o.shanten === 0 && o.total > 0);   // 已經能聽牌：不會看走眼去拆
+  const T = view.left >> 2, late = options.every(o => !(o.shanten < T));       // 剩的牌已經不夠聽牌再胡：至少會挑安全的打
   let best = null, bv = -1e9;
   for (const o of options) {
-    const v = o.value + (alarm ? 0 : (o.risk || 0) * .8) + gauss(random) * (ready ? 6 : 15);
+    if (o.retreat) continue;                                                     // 會看走眼，但不會沒事把快湊好的牌拆掉
+    const v = o.value + (alarm || late ? 0 : (o.risk || 0) * .8) + gauss(random) * (late ? 2 : ready ? 6 : 15);
     if (v > bv) { bv = v; best = o; }
   }
   return pickTile(view, legal, best.action);

@@ -190,3 +190,51 @@ body:has(.screen-tutorial) #toast { top: 35% !important; }
 .lone .tu-desk { margin-top: 18px; } .lone .tu-groups { gap: 12px; } .lone .tu-groups > span { padding: 8px 7px; background: rgba(6, 40, 34, .35); }
 .lone .tu-row { gap: 6px; max-width: calc(var(--tw) * var(--per) + var(--per) * 6px + 4px); }
 @media (max-height: 480px) { .lone .tu-row { max-width: none; --tw: 46px !important; } }   /* 橫式手機：排成一列才不用捲 */
+
+/* ── 教學：直式夠高時，牌桌撐滿中間，三家坐在自己的方位 ── */
+.tu-who { display: flex; align-items: center; gap: 6px; flex: none; } .tu-who .avatar, .tu-mid { display: none; } .tu-desk:empty { display: none; }
+@media (orientation: portrait) {
+  .screen-tutorial:not(.lone) .tu-desk { flex: 1 1 0; min-height: 136px; container: desk / size; display: grid; align-content: center; } .screen-tutorial:not(.lone) .tu-hand { flex: 0 1 auto; }
+}
+@container desk (min-height: 240px) {
+  .tu-table { --tur: 34px; --tur5: 28px; box-sizing: border-box; height: min(100cqh, 560px); grid-template: "a a a" auto "b m c" 1fr "d d d" auto / minmax(0, 1fr) auto minmax(0, 1fr); padding: 10px; } .tu-who .avatar { display: block; --s: 42px; } .tu-r { gap: 8px 10px; min-height: 45px; }
+  .tu-r.tr3, .tu-r.tr1 { flex-direction: column; justify-content: center; } .tu-r.tr3 { align-items: flex-start; } .tu-r.tr1 { align-items: flex-end; } .tu-r.tr1 .tiles { justify-content: flex-end; } .tu-r.hot .avatar { box-shadow: 0 0 0 3px var(--lamp); }
+  .tu-mid { grid-area: m; align-self: center; position: relative; display: grid; place-items: center; width: 80px; height: 80px; color: #a9d2c3; } .tu-mid svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .6; } .tu-mid b { font-size: 14px; line-height: 1.35; text-align: center; }
+}
+@container desk (min-height: 320px) { .tu-table { --tur: 38px; --tur5: 34px; } .tu-who .avatar { --s: 48px; } .tu-r .tiles { min-height: 51px; } }
+@container desk (min-height: 440px) and (min-width: 640px) { .tu-table { --tur: 52px; --tur5: 48px; padding: 20px; } .tu-who .avatar { --s: 72px; } .tu-r small { font-size: 18px; } .tu-r .tiles { min-height: 70px; } .tu-mid { width: 120px; height: 120px; } .tu-mid b { font-size: 19px; } }
+@media (min-height: 1000px) and (orientation: portrait) and (min-width: 700px) {
+  .tu-coach, .tu-desk { max-width: 780px; } .tu-face { width: 150px; } .tu-say b { font-size: 24px; } .tu-say p { font-size: 20px; } .tu-tip, .tu-ask { font-size: 20px; }
+  .tu-hand .hand-fit { --tw: min(calc((100vw - 60px) / 9), 70px) !important; } .tu-melds .tiles { --tw: 44px !important; } .tu-c { width: 66px; }
+  .screen-tutorial.lone { --tuw: 84px; } .lone .tu-row { --tw: 104px !important; } .lone .tu-groups { max-width: 640px; gap: 18px; } .tu-show .tiles { --tw: 56px !important; }
+}
+/* 橫式：左邊阿嬤和按鈕，右邊牌桌和手牌，一屏看完 */
+@media (orientation: landscape) and (min-width: 640px) {
+  .screen-tutorial { display: grid; grid-template: auto minmax(auto, 1fr) minmax(auto, 1.15fr) / minmax(0, 44fr) minmax(0, 56fr); justify-content: center; column-gap: 6px; padding-inline: max(var(--sal), calc(50vw - 600px)) max(var(--sar), calc(50vw - 600px)); padding-bottom: calc(var(--sab) + 6px); }
+  .tu-top { grid-column: 1 / 3; align-self: start; } .tu-coach { grid-area: 2 / 1; align-self: end; padding-right: 6px; } .tu-act { grid-area: 3 / 1; align-self: start; padding: 14px 6px 0 12px; } .tu-act .tu-tip { justify-content: center; } .tu-desk { grid-area: 2 / 2; margin: 0; max-width: none; padding: 0 12px 0 0; align-self: end; } .tu-hand { grid-area: 3 / 2; padding: 10px 12px 18px 0; align-self: start; align-content: start; }
+  .tu-desk:empty + .tu-hand { grid-row: 2 / 4; align-self: center; padding-block: 0 !important; }
+  .tu-hand .hand-fit { --tw: min(calc((56vw - 60px) / 9.2), 10vh, 62px) !important; max-width: calc(var(--tw) * var(--per) + 24px); } .tu-row { row-gap: 4px; }
+  .lone .tu-row { --tw: min(calc((56vw - 60px) / 6), 15vh, 84px) !important; max-width: calc(var(--tw) * var(--per) + var(--per) * 6px + 4px); } .screen-tutorial.lone { --tuw: min(calc((56vw - 110px) / 6), 11.5vh, 74px); } .lone .tu-groups { gap: 10px; max-width: calc(var(--tuw) * 6 + 56px); }
+  .tu-groups > span { padding: 6px; }
+}
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 480px) {
+  .tu-top { padding: 6px 10px 4px; } .tu-face { width: 62px; } .tu-say { min-height: 104px; padding: 7px 11px; } .tu-say p { font-size: 14px; line-height: 1.45; } .tu-say b { font-size: 16px; } .tu-say.ok b { font-size: 17px; }
+  .tu-table { padding: 4px 10px; gap: 0 6px; --tur: 26px; --tur5: 22px; } .tu-r { min-height: 38px; } .screen-tutorial { grid-template-rows: auto auto 1fr; } .screen-tutorial.lone { grid-template-rows: auto minmax(auto, 1fr) minmax(auto, 1fr); } .tu-hand { padding: 6px 12px 14px 0; gap: 4px; } .tu-melds .tiles { --tw: 25px !important; } .tu-act { min-height: 0; padding-top: 10px; } .tu-tip { min-height: 44px; } .tu-pick { gap: 7px; margin-bottom: 7px; } .tu-c { width: 38px; } .tu-c.on { transform: translateY(-4px); } .tu-ask { margin-bottom: 7px; font-size: 14px; line-height: 1.3; } .tu-act .btn.big { min-height: 50px; font-size: 17px; padding-inline: 10px; } .tu-act .stack { gap: 8px; }
+  .tu-show { grid-auto-flow: column; align-items: center; gap: 8px; }
+
+  /* 標題：按鈕並排，六張選單牌一定看得到 */
+  .screen-title { grid-template-columns: minmax(0, 52%) 1fr; padding-bottom: calc(var(--sab) + 10px); } .tt-top { padding: 6px 12px; } .tt-logo { width: min(70%, 62vh); } .tt-menu { gap: 10px; padding: 0 12px; }
+  .tt-menu .stack:has(.cta + .cta) { grid-template-columns: 1fr 1fr; gap: 10px; } .tt-menu .cta { min-height: 56px; padding: 6px 12px 10px; gap: 9px; font-size: 18px; } .tt-menu .cta .ico { width: 24px; height: 24px; } .tt-menu .stack:has(.cta + .cta) .ico { display: none; } .tt-tile { aspect-ratio: auto; height: 66px; gap: 2px; padding-bottom: 8px; }
+  /* 頁首與特訓、劇情收矮 */
+  .top { min-height: 52px; padding-block: 4px; } .page { padding-block: 12px; gap: 12px; } .screen > .foot { padding-block: 6px calc(var(--sab) + 8px); } .screen > .foot .btn { min-height: 48px; padding-block: 6px 10px; }
+  .dr-bar { padding-top: 6px; gap: 5px; } .dr-bar .seg { padding: 2px; } .dr-bar .seg button { min-height: 34px; } .dr-time { height: 5px; } .dr-main { padding-block: 5px; gap: 6px; } .dr-q { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 14px; } .dr-q h2 { font-size: 18px; } .dr-q .line { margin-top: 0; } .dr-table { gap: 1px; padding-block: 3px; } .dr-r { min-height: 25px; } .dr-hand { gap: 6px; }
+  .dr-hand .hand-fit { --tw: min(calc((100vw - var(--sal) - var(--sar) - 60px) / 17), 42px) !important; max-width: none; flex-wrap: nowrap; } .dr-foot { min-height: 0; } .dr-tip { min-height: 26px; } .dr-o.ot { width: 44px; } .dr-o.ow { min-height: 48px; } .dr-ans p { max-height: 4.7em; }
+  .st-box { height: 112px; padding: 20px 18px 14px; } .st-act { width: min(50%, 74vh); }
+}
+
+/* 桌機教學：牌桌給足高度；平板與桌機的特訓牌放大 */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) { .screen-tutorial:not(.lone) .tu-desk { height: min(46vh, 440px); container: desk / size; } .tu-face { width: 130px; } .tu-say p { font-size: 17px; } }
+@media (min-width: 760px) and (min-height: 700px) { .dr-main { max-width: 860px; } .dr-r .tiles { --tw: 27px !important; } .dr-r { min-height: 40px; } .dr-r small { font-size: 15px; width: 40px; } .dr-hand .hand-fit { --tw: 62px !important; } .dr-hand .melds .tiles { --tw: 42px !important; } .dr-q h2 { font-size: 28px; } .dr-o.ot { width: 64px; } }
+@media (max-height: 720px) and (max-width: 700px) { .tu-r .tiles:has(> :nth-child(5)) { --tw: 20px !important; } }
+@media (min-width: 760px) and (min-height: 700px) { .cr-foot { max-width: 688px; } }
+@media (max-height: 720px) and (max-width: 700px) { .screen-tutorial { padding-bottom: calc(var(--sab) + 4px); } .tu-act { min-height: 56px; } .tu-hand { padding-block: 6px 15px; } }

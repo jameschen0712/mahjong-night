@@ -17,7 +17,7 @@ export const W = {
   haz: 0.13, haz0: 0.012, hazGrow: 0.04, claim: 0.6, ron: 0.8, phi0: 0.25, phi1: 0.075, gclaim: 0.6,
 };
 
-export const BASE_STYLE = { tai: 1, risk: .7, future: .4, meld: 0, plan: 0.6, depth: 1, wide: 4, closed: 0, look: 1, back: .35 };
+export const BASE_STYLE = { tai: 1, risk: .7, future: .4, meld: 0, plan: 0.6, depth: 1, wide: 4, closed: 0, look: 1, back: .35, guard: 5, kongBack: 1 };
 
 // ---- 局面整理 ----
 export function readTable(view) {
@@ -344,7 +344,38 @@ export function discardOptions(pl, h, meldList, { skip } = {}) {
     o.net = settle(pl, o.win, o.shanten);
     o.value = o.net * (1 - Math.min(.6, o.prob)) - o.risk + (st.back ? idle(pl, h.c, o.kind) : 0);
   }
+  if (st.guard) {
+    let keep = null, wide = null;              // 不倒退裡分數最好的、等最寬的：跟兩個比都要有理由
+    for (const o of out) if (o.shanten === bestS) { if (!keep || o.value > keep.value) keep = o; if (!wide || o.total > wide.total || (o.total === wide.total && tb.risk[o.kind] < tb.risk[wide.kind])) wide = o; }
+    for (const o of out) if (o.shanten > bestS && !(excused(pl, h, m, keep, o) && (wide === keep || excused(pl, h, m, wide, o)))) { o.retreat = true; o.value = Math.min(o.value, keep.value - 3 * (o.shanten - bestS)); }
+  }
   return out.sort((a, b) => b.value - a.value || b.total - a.total);
+}
+// 倒退（打完離聽牌更遠）要說得出理由：明顯比較安全、來不及胡了、放棄差很遠的嚦咕嚦咕、或真的靠近一條大牌路線。
+// 只因為「有用的牌變多」就倒退，重洗牌打到底平均是虧的（tools/blunder.mjs ref）
+function excused(pl, h, m, keep, o) {
+  const { tb, st, Tnow: T } = pl, s = keep.shanten;
+  if (s >= T || tb.risk[keep.kind] - tb.risk[o.kind] >= st.guard || (s === 0 && !keep.total)) return true;
+  const at = (k, f) => { h.sub(k); const x = f(h); h.add(k); return x; };
+  if (!m.n && s > 0 && o.total > keep.total) {
+    const std = x => x.shanten(false); let b = 99; for (let k = 0; k < 34; k++) if (h.c[k]) b = Math.min(b, at(k, std));
+    if (at(o.kind, std) <= b) return true;
+  }
+  const A = at(o.kind, x => routeNeeds(x, m)), B = at(keep.kind, x => routeNeeds(x, m));
+  return A.some((n, i) => n < B[i] && n - s - 1 <= (s ? 2 : 1) && T >= n * 2);
+}
+// 混一色×3、清一色×3、碰碰胡各還差幾張（含胡的那張）；走不通＝99
+function routeNeeds(h, m) {
+  const out = [];
+  for (let s = 0; s < 3; s++) for (const honor of [true, false]) {
+    if ((m.suit & ~(1 << s)) || (!honor && m.honor)) { out.push(99); continue; }
+    const c = new Uint8Array(34); for (let k = 0; k < 34; k++) if (k >= 27 ? honor : (k / 9 | 0) === s) c[k] = h.c[k];
+    out.push(new Hand(c, m.n).shanten() + 1);
+  }
+  let t = 0, p = 0; const M = 5 - m.n; for (let k = 0; k < 34; k++) if (h.c[k] >= 3) t++; else if (h.c[k] === 2) p++;
+  const tt = Math.min(t, M), pp = Math.min(p + t - tt, M - tt + 1);
+  out.push(m.chi ? 99 : 2 * (M - tt) + 1 - pp + Math.max(0, M - tt - pp));
+  return out;
 }
 // 差不多好的時候，先丟沒人作伴的牌：客風、有台的字牌、邊邊的數字
 function idle(pl, c, k) {
@@ -375,6 +406,7 @@ export function evaluate(view, legal, style = BASE_STYLE) {
         const k = kindOf(a.id), c2 = c.slice(); c2[k]--; res.push(kongOption(pl, a, c2, melds, tb.risk[k] * style.risk * 1.2));
       }
     }
+    if (style.kongBack) keepKong(res);
   } else if (view.last) {
     const h = new Hand(c, melds.length), m = pl.setMelds(melds), k = kindOf(view.last.id), s = h.shanten();
     const ks = []; h.improve(ks); const kinds = ks.map(x => ({ k: x, left: tb.left[x] }));
@@ -395,9 +427,15 @@ export function evaluate(view, legal, style = BASE_STYLE) {
         res.push({ ...o, action: a, then: o.kind, value: waste ? Math.min(o.value + style.meld, settle(pl, w, s) - waste) : o.value + style.meld });
       }
     }
+    if (style.kongBack) keepKong(res);
   }
   res.sort((a, b) => b.value - a.value);
   return { options: res, table: tb, planner: pl };
+}
+// 為了槓把順子或對子拆掉、離聽牌更遠，不划算：不槓至少一樣好
+function keepKong(res) {
+  let b = null, s = 99; for (const o of res) if (o.action.t === 'discard' || o.action.t === 'pass') { s = Math.min(s, o.shanten); if (!b || o.value > b.value) b = o; }
+  if (b) for (const o of res) if (o.shanten > s && (o.action.t === 'ankong' || o.action.t === 'addkong' || o.action.t === 'kong')) o.value = Math.min(o.value, b.value - 3);
 }
 // 槓：多摸一張，手牌少一組
 function kongOption(pl, action, c, melds, risk) {
