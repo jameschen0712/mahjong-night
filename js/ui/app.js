@@ -12,6 +12,7 @@ let cur = null, token = 0, stack = [];
 export const current = () => cur?.name;
 /** 切換畫面。opts.replace：不留在返回堆疊 */
 export async function go(name, params = {}, opts = {}) {
+  if (cur && (name === 'title' || name === 'career') && swapNew(name)) return;
   const my = ++token;
   let mod; try { mod = await SCREENS[name](); } catch (e) { report(e); toast('這一頁載入失敗，請再試一次'); return; }
   if (my !== token) return;
@@ -26,6 +27,30 @@ export async function go(name, params = {}, opts = {}) {
   try { cur.view = mod.mount(root, params) || {}; } catch (e) { report(e); if (name !== 'title') { toast('畫面出了點狀況，已回到首頁'); go('title'); } else if (data().match || data().retry) { data().match = data().retry = null; save(); go('title'); } else root.innerHTML = '<div class="empty stack"><p>首頁沒開成功。</p><button class="btn main press" onclick="location.reload()">重新整理</button></div>'; }
 }
 export function back() { const p = stack.pop(); return p ? go(p.name, p.params, { back: true }) : go('title', {}, { back: true }); }
+// ───── 新版本 ─────
+// 加到主畫面或一直開著的分頁會停在舊版。回到前景時比對線上的版本碼，不同就等回到標題或地圖時換新，不打斷牌局。
+const BUILD = document.querySelector('meta[name=build]')?.content || 'dev', holds = new Set();
+let newer = '', looked = Date.now();
+/** 正在登入之類不能重新整理的時候，登記一個回傳 true 的函式 */
+export const holdNew = f => holds.add(f);
+export const build = () => ({ now: BUILD, newer });
+export async function lookNew(force = false) {
+  if (BUILD === 'dev' || newer || document.hidden || (!force && Date.now() - looked < 180000)) return;
+  looked = Date.now();
+  try {
+    const t = await (await fetch(`./?t=${Date.now()}`, { cache: 'no-store' })).text(), v = t.match(/<meta name="build" content="(\w+)">/)?.[1];
+    if (!v || v === 'dev' || v === BUILD) return;
+    let was = ''; try { was = sessionStorage.getItem('mj-new'); } catch { /* 無痕模式 */ }
+    const [wv, wt] = (was || '').split('|'); if (wv === v && Date.now() - wt < 900000) return;   // 剛換過還是舊的（快取還沒過期）：15 分鐘後再試，免得一直重整
+    newer = v; if (cur?.name === 'title' && !document.querySelector('#sheets .sheet-wrap')) swapNew('title');
+  } catch { /* 沒網路就下次再看 */ }
+}
+function swapNew(name) {
+  if (!newer || [...holds].some(f => { try { return f(); } catch { return false; } })) return false;
+  try { sessionStorage.setItem('mj-new', `${newer}|${Date.now()}`); sessionStorage.removeItem('mj-table'); } catch { return false; }
+  try { cur?.view?.unmount?.(); } catch (e) { report(e); }
+  save(); newer = ''; location.replace(location.pathname + location.search + (name === 'career' ? '#career' : '#title')); location.reload(); return true;
+}
 export const errors = [];
 export function report(e) { errors.push(String(e?.stack || e)); if (errors.length > 50) errors.shift(); console.error(e); }
 /** HTML 跳脫 */
@@ -67,5 +92,6 @@ export function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); audio.suspend(); } else audio.resume(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { const w = [...document.querySelectorAll('#sheets .sheet-wrap')].pop(); if (w?._dismiss) w._close(); } });
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.dataset.quiet) audio.sfx('tap'); if (e.target.closest('[data-back]')) back(); });
+  document.addEventListener('visibilitychange', () => lookNew()); addEventListener('pageshow', () => lookNew()); setInterval(() => lookNew(), 600000);
   applyAudio();
 }

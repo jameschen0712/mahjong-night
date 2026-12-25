@@ -1,5 +1,5 @@
 // 進入點：載入存檔 → 掛牌面 sprite → 進標題（或網址 #畫面名）。window.__mj 為自動測試鉤子。
-import { boot, go, superseded, current, errors, report, toast, applyAudio } from './ui/app.js';
+import { boot, go, superseded, lookNew, build, current, errors, report, toast, applyAudio } from './ui/app.js';
 import * as store from './store.js';
 import { mountSprite } from './art/tiles-art.js';
 import * as fx from './fx.js';
@@ -9,7 +9,7 @@ export const VERSION = '1.0.0';
 export const hook = { table: null };
 window.__mj = {
   version: VERSION, errors, hook,
-  screen: () => current(),
+  screen: () => current(), lookNew, build,
   go: (name, params) => go(name, params),
   state: () => hook.table?.state() ?? null,
   legal: () => hook.table?.legal() ?? [],
@@ -31,7 +31,7 @@ async function init() {
   await store.open(); applyPrefs(); applyAudio();   // 進度可能剛從備援處接回來
   if (!store.persistent()) toast('這個瀏覽器不讓存檔：可以玩，但關掉後進度不會留下', 5000);
   navigator.storage?.persist?.().catch(() => {});
-  const want = location.hash.slice(1);
+  const want = location.hash.slice(1); if (want) history.replaceState(null, '', location.pathname + location.search);
   // 牌桌上按重新整理：直接回到原本那一手
   let live = ''; try { live = sessionStorage.getItem('mj-table') || ''; } catch { /* 無痕模式 */ }
   const d = store.data();
